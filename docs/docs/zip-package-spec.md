@@ -143,10 +143,49 @@ A resource whose `path` ends in `.tck`, `.trk`, `.dqz`, `.tt`, `.tt.gz` or `.trx
 | `title` | standard | display name of the bundle (default: the file name) |
 | `color` | **ours** | `"#rrggbb"` or `[r, g, b]` (0–255 or 0–1) |
 | `visible` | **ours** | `false`: starts off, and is read only when switched on |
+| `filter_by` | **ours** | FILTER·BY conditions from the start, on its data fields (see below) |
+| `color_by` | **ours** | COLOR·BY from the start: one of its data fields (see below) |
 
 `visible: false` is for large sets, such as a tract atlas of 80 bundles:
 the package opens quickly with a few bundles on, and the rest are read on
 demand.
+
+`filter_by` and `color_by` name the tractogram's `.dqz` data fields by the
+`name` in their headers, the names the app shows. Once the fields are
+attached, they become ordinary settings of each of the tractogram's
+bundles: shown in its » menu, editable, removable. A field the tractogram
+doesn't have gives a warning in the console and is skipped.
+
+```json
+{
+  "name": "slf2-L",
+  "path": "sub-AW177_SLF2_L_Finsler.tck.dqz",
+  "title": "SLF-2 left (Finsler)",
+  "filter_by": [
+    { "field": "finsler", "min": 0.3 },
+    { "field": "wm", "values": ["accept"] }
+  ],
+  "color_by": { "field": "fod", "map": "viridis", "from": 0, "to": 1 }
+}
+```
+
+`filter_by`: one condition or a list of them, all of which a streamline
+must meet (AND):
+
+| key | meaning |
+|---|---|
+| `field` | the data field's name (required) |
+| `min`, `max` | a number: keep values from `min` up to `max`, both included; either may be left out (open at that side) |
+| `values` | a category: the values to keep, by legend name (`"accept"`) or code (`1`); without it, `min`/`max` select codes |
+| `use` | a value per point: `"min"`, `"mean"` (default) or `"max"` per streamline for a number; `"any"` (default: at one or more points) or `"all"` (at every point) for a category |
+
+`color_by`:
+
+| key | meaning |
+|---|---|
+| `field` | the data field's name (required) |
+| `map` | a colormap by its name as COLOR·BY lists it (e.g. `"viridis"`), or `"file"` for the field's own legend; default: the legend if it has one, else jet |
+| `from`, `to` | the window: the values at the colormap's two ends; default: the field's range. Parts outside it are dimmed |
 
 ### A markers file
 

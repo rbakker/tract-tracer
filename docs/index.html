@@ -1466,7 +1466,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-11-24k');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-02a');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -6548,7 +6548,9 @@ const sourceOf = (entry, parsed, every) => ({
   color: entry.color || null, header: parsed ? parsed.header : { loaded: 'not yet — read when switched on' },
   uuid: parsed ? parsed.header._dqz?.uuid ?? null : null, streamlines: parsed ? parsed.streamlines : [],
   file: entry.file, pending: !parsed, every: every || 1, total: parsed ? parsed.total ?? parsed.streamlines.length : null,
-  firstStreamline: 0 });
+  firstStreamline: 0,
+  // the manifest's filter_by / color_by, applied once its data fields are attached (applyManifestFieldSettings)
+  fieldSettings: entry.filterBy || entry.colorBy ? { filterBy: entry.filterBy || [], colorBy: entry.colorBy || null, done: false } : null });
 
 // allStreamlines, streamlineLookup, trckHeader from trckParents.
 function rebuildTractArrays(manifest) {
@@ -11117,12 +11119,80 @@ async function matchDqzChildren() {
     const wasBundle = isBundle;
     if (regroupStreamlines()) {
       if (isBundle !== wasBundle) applyColorDefaultsForLoad();
+      applyManifestFieldSettings();
       registerTrckItem();
       updateProbe();
       return;
     }
   }
+  if (applyManifestFieldSettings()) { registerTrckItem(); updateProbe(); return; }
   rebuildDqzChildItems();
+}
+
+// A package's filter_by / color_by (datapackage.json, a tractogram's
+// resource): once its file is read and its data fields are attached, they
+// become FILTER·BY conditions and the COLOR·BY of each of its bundles —
+// ordinary settings from then on (shown, editable). Fields by their
+// header name; a name the file doesn't have: a warning, and skipped.
+// Applied once per load. True if anything was applied.
+function applyManifestFieldSettings() {
+  let any = false;
+  for (const p of trckParents) {
+    const fs = p.fieldSettings;
+    if (!fs || fs.done || p.pending) continue;
+    const recs = dqzChildRecords.filter(r => r.status === 'matched' && r.parent === p);
+    // (wait while a named field is still being attached: pending, not yet matched)
+    const names = [...fs.filterBy.map(c => c.field), ...(fs.colorBy ? [fs.colorBy.field] : [])];
+    if (names.some(n => !recs.some(r => fieldName(r) === n) && dqzChildRecords.some(r => r.status === 'pending' && fieldName(r) === n))) continue;
+    fs.done = true;
+    const leaves = groups.filter(g => g.source === p);
+    const recOf = n => recs.find(r => fieldName(r) === n) || null;
+    const warn = msg => console.warn(`datapackage.json, "${p.label}": ${msg}`);
+    // FILTER·BY
+    const conds = [];
+    for (const c of fs.filterBy) {
+      const rec = recOf(c.field);
+      if (!rec) { warn(`filter_by: no data field "${c.field}" (its fields: ${recs.map(fieldName).join(', ') || 'none'})`); continue; }
+      const categorical = rec.header.kind === 'categorical', perPoint = rec.parsed.scope === 'per_vertex';
+      const how = perPoint ? (['min', 'mean', 'max', 'any', 'all'].includes(c.use) ? c.use : categorical ? 'any' : 'mean') : null;
+      if (categorical || c.values) {
+        const legend = fieldLegend(rec) || [];
+        const vals = new Set();
+        for (const v of c.values || []) {
+          const e = typeof v === 'string' ? legend.find(l => l.name === v) : null;
+          if (e) vals.add(e.value);
+          else if (Number.isFinite(+v)) vals.add(+v);
+          else warn(`filter_by "${c.field}": no value "${v}" in its legend`);
+        }
+        if (!c.values) for (const v of new Set(rec.parsed.values)) if (Number.isFinite(v) && v >= (c.min ?? -Infinity) && v <= (c.max ?? Infinity)) vals.add(v);   // (a category by min/max: the codes in that range)
+        conds.push({ name: c.field, how, values: vals });
+      } else {
+        const [lo, hi] = fieldRange(rec);
+        conds.push({ name: c.field, how, range: [c.min ?? Math.min(lo, c.max ?? lo), c.max ?? Math.max(hi, c.min ?? hi)] });
+      }
+    }
+    if (conds.length) for (const g of leaves) g.filters = [...(g.filters || []), ...conds.map(f => ({ ...f, values: f.values ? new Set(f.values) : undefined, range: f.range ? [...f.range] : undefined }))];
+    // COLOR·BY
+    if (fs.colorBy) {
+      const c = fs.colorBy, rec = recOf(c.field);
+      if (!rec) warn(`color_by: no data field "${c.field}" (its fields: ${recs.map(fieldName).join(', ') || 'none'})`);
+      else {
+        if (c.map != null) {
+          const want = String(c.map).toLowerCase();
+          const ch = fieldColormapChoices(rec).find(x => (x.source === 'file' && (want === 'file' || want === 'from file')) || (x.id || '').toLowerCase() === want || (x.label || '').toLowerCase() === want);
+          if (ch) rec.colormap = ch.source === 'file' ? { source: 'file' } : { source: ch.source, id: ch.id };
+          else warn(`color_by: no colormap "${c.map}" (one of: ${fieldColormapChoices(rec).map(x => x.id || 'file').join(', ')})`);
+        }
+        const win = fieldWindow(rec);
+        if (c.from != null) win[0] = c.from;
+        if (c.to != null) win[1] = c.to;
+        for (const g of leaves) { g.activeField = rec; fieldNormValues(rec); writeFieldColormapRow(g); }
+      }
+    }
+    filtersChanged();
+    any = true;
+  }
+  return any;
 }
 
 // Brings the tree up to date with the data files: each streamline row's
@@ -11220,8 +11290,21 @@ function streamValue(rec, id, how) {
   return c[how][local];
 }
 // conds: [{ f, rec }] (see bundleConditions)
+// A categorical value per point: its points' values (a view, no copy).
+function pointValues(rec, id) {
+  const local = id - rec.parent.firstStreamline, o = rec.parsed.offsets;
+  return rec.parsed.values.subarray(o[local], o[local + 1]);
+}
+// …kept when ANY of its points has a ticked value ("any"), or when ALL do ("all")
+function pointsPass(f, rec, id) {
+  const v = pointValues(rec, id);
+  if (f.how === 'all') { for (let i = 0; i < v.length; i++) if (!f.values.has(v[i])) return false; return v.length > 0; }
+  for (let i = 0; i < v.length; i++) if (f.values.has(v[i])) return true;
+  return false;
+}
 function passesConditions(conds, id) {
   for (const { f, rec } of conds) {
+    if (f.values && rec.parsed.scope === 'per_vertex') { if (!pointsPass(f, rec, id)) return false; continue; }
     const x = streamValue(rec, id, f.how);
     if (f.values) { if (!f.values.has(x)) return false; }
     else if (!(x >= Math.min(f.range[0], f.range[1]) && x <= Math.max(f.range[0], f.range[1]))) return false;
@@ -11316,12 +11399,32 @@ function buildStreamFilterSettings(scope, el) {
       // the other conditions, per bundle (each with its own file's fields)
       const otherConds = new Map();
       for (const g of scope.leaves) otherConds.set(groups.indexOf(g), others.map(o => ({ f: o, rec: recNamed(g, o.name) })).filter(c => c.rec));
+      // (per point: a streamline counts once for each value it has at any point)
+      const perPoint = rec.parsed.scope === 'per_vertex';
+      const recOfGi = new Map();
+      for (const g of scope.leaves) recOfGi.set(groups.indexOf(g), recNamed(g, f.name));
+      const seen = new Set();
       for (const id of ids) {
-        const x = val(id);
-        if (!Number.isFinite(x)) continue;
-        totals.set(x, (totals.get(x) || 0) + 1);
-        const oc = otherConds.get(streamlineBundleId ? streamlineBundleId[id] : 0) || [];
-        if (!oc.length || passesConditions(oc, id)) counts.set(x, (counts.get(x) || 0) + 1);
+        const gi = streamlineBundleId ? streamlineBundleId[id] : 0;
+        let xs;
+        if (perPoint) {
+          const r = recOfGi.get(gi);
+          if (!r) continue;
+          seen.clear();
+          for (const x of pointValues(r, id)) if (Number.isFinite(x)) seen.add(x);
+          xs = [...seen];
+        } else {
+          const x = val(id);
+          if (!Number.isFinite(x)) continue;
+          xs = [x];
+        }
+        if (!xs.length) continue;
+        const oc = otherConds.get(gi) || [];
+        const pass = !oc.length || passesConditions(oc, id);
+        for (const x of xs) {
+          totals.set(x, (totals.get(x) || 0) + 1);
+          if (pass) counts.set(x, (counts.get(x) || 0) + 1);
+        }
       }
       for (const r of recs) for (const e of fieldLegend(r) || []) if (!entryOf.has(e.value)) entryOf.set(e.value, e);
       const entries = [...totals.keys()].sort((a, b) => a - b).map(v => { const e = entryOf.get(v); return { value: v, name: e ? e.name : String(v), color: e ? e.color : null }; });
@@ -11350,6 +11453,12 @@ function buildStreamFilterSettings(scope, el) {
         list.appendChild(lab);
       }
       box.appendChild(list);
+      if (perPoint) {   // a value per point: which points must have a ticked value
+        const hw = makeChoiceRow('use', [['any', 'any point'], ['all', 'all points']], f.how || 'any', v => { f.how = v; refilter(); });
+        hw.classList.add('dt-helper');
+        attachTip(hw, 'A value per point: any point — show streamlines with a ticked value at one or more of their points (passing through it); all points — only streamlines whose every point has a ticked value (staying within it). The counts: streamlines with that value at any point.');
+        box.appendChild(hw);
+      }
     } else {
       head.appendChild(remove);
       box.appendChild(head);
@@ -11371,24 +11480,25 @@ function buildStreamFilterSettings(scope, el) {
     }
   }
   // add a condition: a field not yet used (a categorical one only per streamline)
-  const avail = [...byName.entries()].filter(([n, recs]) => !filters.some(f => f.name === n)
-    && !(recs[0].header.kind === 'categorical' && recs[0].parsed.scope === 'per_vertex'));
+  const avail = [...byName.entries()].filter(([n]) => !filters.some(f => f.name === n));
   if (avail.length) {
     const add = makeChoiceRow('+ condition', [['', '---'], ...avail.map(([n, rs], i) => [String(i), n + ' (' + fieldKindText(rs[0]) + ')'])], '', v => {
       const pickd = avail[+v];
       if (!pickd) return;
       const [n, recs] = pickd, r = recs[0];
-      const f = { name: n, how: r.parsed.scope === 'per_vertex' ? 'mean' : null };
+      const categorical = r.header.kind === 'categorical', perPoint = r.parsed.scope === 'per_vertex';
+      const f = { name: n, how: perPoint ? (categorical ? 'any' : 'mean') : null };
       const all = bundlesIds(scope.leaves);
-      if (r.header.kind === 'categorical') {
-        const vals = new Set(), val = valueOfName(n, null);
-        for (const id of all) { const x = val(id); if (Number.isFinite(x)) vals.add(x); }
+      if (categorical) {   // (all values present: ticked)
+        const vals = new Set();
+        if (perPoint) { for (const r2 of recs) for (const x of r2.parsed.values) if (Number.isFinite(x)) vals.add(x); }
+        else { const val = valueOfName(n, null); for (const id of all) { const x = val(id); if (Number.isFinite(x)) vals.add(x); } }
         f.values = vals;
       } else f.range = filterRange(f, all, recs);
       holder.filters.push(f);
       refilter();
     });
-    attachTip(add, 'Add a condition. Streamlines are shown only when they meet ALL conditions (and the probe selects among those); within a category, ANY ticked value. A value per point is summed up per streamline: its min, mean or max.' + (scope.leaves.length > 1 ? ' Here: for all ' + scope.leaves.length + ' bundles below (each its own file\'s field of that name).' : ''));
+    attachTip(add, 'Add a condition. Streamlines are shown only when they meet ALL conditions (and the probe selects among those); within a category, ANY ticked value. A number per point is summed up per streamline (its min, mean or max); a category per point counts at any or all of its points.' + (scope.leaves.length > 1 ? ' Here: for all ' + scope.leaves.length + ' bundles below (each its own file\'s field of that name).' : ''));
     box.appendChild(add);
   }
   el.appendChild(box);
