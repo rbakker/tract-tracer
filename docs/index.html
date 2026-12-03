@@ -1466,7 +1466,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-12-02a');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-03a');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -11141,18 +11141,23 @@ function applyManifestFieldSettings() {
     const fs = p.fieldSettings;
     if (!fs || fs.done || p.pending) continue;
     const recs = dqzChildRecords.filter(r => r.status === 'matched' && r.parent === p);
-    // (wait while a named field is still being attached: pending, not yet matched)
-    const names = [...fs.filterBy.map(c => c.field), ...(fs.colorBy ? [fs.colorBy.field] : [])];
-    if (names.some(n => !recs.some(r => fieldName(r) === n) && dqzChildRecords.some(r => r.status === 'pending' && fieldName(r) === n))) continue;
+    // a condition's field: its data resource's file (fieldFile, when "field"
+    // named a resource of the package), else the name in a .dqz header
+    const baseName = f => String(f).split('/').pop();
+    const fits = (r, c) => c.fieldFile ? baseName(r.file.name) === baseName(c.fieldFile) : fieldName(r) === c.field;
+    const all = [...fs.filterBy, ...(fs.colorBy ? [fs.colorBy] : [])];
+    // (wait while a named field is still being attached)
+    if (all.some(c => !recs.some(r => fits(r, c)) && dqzChildRecords.some(r => r.status === 'pending' && fits(r, c)))) continue;
     fs.done = true;
     const leaves = groups.filter(g => g.source === p);
-    const recOf = n => recs.find(r => fieldName(r) === n) || null;
+    const recOfC = c => recs.find(r => fits(r, c)) || null;
     const warn = msg => console.warn(`datapackage.json, "${p.label}": ${msg}`);
     // FILTER·BY
     const conds = [];
+    const fieldsText = () => recs.map(r => '"' + fieldName(r) + '" (' + baseName(r.file.name) + ')').join(', ') || 'none attached';
     for (const c of fs.filterBy) {
-      const rec = recOf(c.field);
-      if (!rec) { warn(`filter_by: no data field "${c.field}" (its fields: ${recs.map(fieldName).join(', ') || 'none'})`); continue; }
+      const rec = recOfC(c);
+      if (!rec) { warn(`filter_by: no data field "${c.field}"${c.fieldFile ? ' (' + c.fieldFile + ')' : ''} — its fields: ${fieldsText()}`); continue; }
       const categorical = rec.header.kind === 'categorical', perPoint = rec.parsed.scope === 'per_vertex';
       const how = perPoint ? (['min', 'mean', 'max', 'any', 'all'].includes(c.use) ? c.use : categorical ? 'any' : 'mean') : null;
       if (categorical || c.values) {
@@ -11165,17 +11170,17 @@ function applyManifestFieldSettings() {
           else warn(`filter_by "${c.field}": no value "${v}" in its legend`);
         }
         if (!c.values) for (const v of new Set(rec.parsed.values)) if (Number.isFinite(v) && v >= (c.min ?? -Infinity) && v <= (c.max ?? Infinity)) vals.add(v);   // (a category by min/max: the codes in that range)
-        conds.push({ name: c.field, how, values: vals });
+        conds.push({ name: fieldName(rec), how, values: vals });
       } else {
         const [lo, hi] = fieldRange(rec);
-        conds.push({ name: c.field, how, range: [c.min ?? Math.min(lo, c.max ?? lo), c.max ?? Math.max(hi, c.min ?? hi)] });
+        conds.push({ name: fieldName(rec), how, range: [c.min ?? Math.min(lo, c.max ?? lo), c.max ?? Math.max(hi, c.min ?? hi)] });
       }
     }
     if (conds.length) for (const g of leaves) g.filters = [...(g.filters || []), ...conds.map(f => ({ ...f, values: f.values ? new Set(f.values) : undefined, range: f.range ? [...f.range] : undefined }))];
     // COLOR·BY
     if (fs.colorBy) {
-      const c = fs.colorBy, rec = recOf(c.field);
-      if (!rec) warn(`color_by: no data field "${c.field}" (its fields: ${recs.map(fieldName).join(', ') || 'none'})`);
+      const c = fs.colorBy, rec = recOfC(c);
+      if (!rec) warn(`color_by: no data field "${c.field}"${c.fieldFile ? ' (' + c.fieldFile + ')' : ''} — its fields: ${fieldsText()}`);
       else {
         if (c.map != null) {
           const want = String(c.map).toLowerCase();
@@ -11190,6 +11195,7 @@ function applyManifestFieldSettings() {
       }
     }
     filtersChanged();
+    console.info(`datapackage.json, "${p.label}": ` + [conds.length ? conds.length + ' FILTER·BY condition' + (conds.length > 1 ? 's' : '') : '', fs.colorBy && recOfC(fs.colorBy) ? 'COLOR·BY ' + fieldName(recOfC(fs.colorBy)) : ''].filter(Boolean).join(', ') + ' applied' + (conds.length || fs.colorBy ? '' : ' (nothing)'));
     any = true;
   }
   return any;

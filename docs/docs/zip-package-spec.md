@@ -150,8 +150,10 @@ A resource whose `path` ends in `.tck`, `.trk`, `.dqz`, `.tt`, `.tt.gz` or `.trx
 the package opens quickly with a few bundles on, and the rest are read on
 demand.
 
-`filter_by` and `color_by` name the tractogram's `.dqz` data fields by the
-`name` in their headers, the names the app shows. Once the fields are
+`filter_by` and `color_by` name one of the tractogram's `.dqz` data fields
+in `field`: best by the `name` of its resource in this package (its
+`"role": "data"` entry, as `"labels"` and `"mask"` name theirs), or else
+by the `name` in its `.dqz` header, the name the app shows. Once the fields are
 attached, they become ordinary settings of each of the tractogram's
 bundles: shown in its » menu, editable, removable. A field the tractogram
 doesn't have gives a warning in the console and is skipped.
@@ -162,11 +164,14 @@ doesn't have gives a warning in the console and is skipped.
   "path": "sub-AW177_SLF2_L_Finsler.tck.dqz",
   "title": "SLF-2 left (Finsler)",
   "filter_by": [
-    { "field": "finsler", "min": 0.3 },
-    { "field": "wm", "values": ["accept"] }
+    { "field": "slf2-l-finsler", "min": 0.3 },
+    { "field": "slf2-l-wm", "values": ["accept"] }
   ],
-  "color_by": { "field": "fod", "map": "viridis", "from": 0, "to": 1 }
-}
+  "color_by": { "field": "slf2-l-fod", "map": "viridis", "from": 0, "to": 1 }
+},
+{ "name": "slf2-l-finsler", "path": "sub-AW177_SLF2_L_Finsler.tck.finsler.dqz", "role": "data" },
+{ "name": "slf2-l-wm", "path": "sub-AW177_SLF2_L_Finsler.tck.wm.dqz", "role": "data" },
+{ "name": "slf2-l-fod", "path": "sub-AW177_SLF2_L_Finsler.tck.fod.dqz", "role": "data" }
 ```
 
 `filter_by`: one condition or a list of them, all of which a streamline
@@ -174,7 +179,7 @@ must meet (AND):
 
 | key | meaning |
 |---|---|
-| `field` | the data field's name (required) |
+| `field` | the data field: its resource's `name`, or its header's `name` (required) |
 | `min`, `max` | a number: keep values from `min` up to `max`, both included; either may be left out (open at that side) |
 | `values` | a category: the values to keep, by legend name (`"accept"`) or code (`1`); without it, `min`/`max` select codes |
 | `use` | a value per point: `"min"`, `"mean"` (default) or `"max"` per streamline for a number; `"any"` (default: at one or more points) or `"all"` (at every point) for a category |
@@ -183,9 +188,34 @@ must meet (AND):
 
 | key | meaning |
 |---|---|
-| `field` | the data field's name (required) |
+| `field` | the data field: its resource's `name`, or its header's `name` (required) |
 | `map` | a colormap by its name as COLOR·BY lists it (e.g. `"viridis"`), or `"file"` for the field's own legend; default: the legend if it has one, else jet |
 | `from`, `to` | the window: the values at the colormap's two ends; default: the field's range. Parts outside it are dimmed |
+
+**Missing values (NaN, ±Infinity)** in a data field count as *no value*,
+the same in the app as through `filter_by` and `color_by`:
+
+- **FILTER·BY, a number:** a streamline without a value fails the
+  condition and is hidden. Per point, `min`/`mean`/`max` use only the
+  points that have a value. A streamline with none fails.
+- **FILTER·BY, a category:** "no value" is never one of the values to keep.
+  Per point, `any` needs at least one point with a kept value; `all` fails
+  at any point without a value. The value list and its counts leave
+  missing values out.
+- **FILTER·BY, a field a bundle doesn't have:** the condition doesn't apply
+  to that bundle (in a parent row's conditions, for instance).
+- **COLOR·BY, a number:** parts without a value count as outside the
+  window, so they're dimmed (3D › dimming).
+- **COLOR·BY, a category:** a missing value, like a code the legend doesn't
+  list, gets the legend's fallback grey.
+- **The value range** (COLOR·BY's default window, FILTER·BY's sliders)
+  leaves missing values out.
+- **HIERARCHY / GROUP·BY:** a category's missing value becomes a group of
+  its own, named after the field ("wm NaN").
+
+Categories are best stored as integers (`uint8`, `int16`, …), where no
+value can be missing. Give "not applicable" its own code and legend entry
+instead (e.g. `{"value": 255, "name": "n/a"}`).
 
 ### A markers file
 

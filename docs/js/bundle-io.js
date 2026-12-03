@@ -195,8 +195,14 @@ export function manifestFromPackage(obj) {
       // applyManifestFieldSettings; see zip-package-spec.md)
       const where = `datapackage.json resource "${r.name}"`;
       let filterBy = null, colorBy = null;
+      // "field": a data resource's "name" (its "role": "data" entry in this
+      // package) — then fieldFile is that file — or the name in a .dqz header
+      const fieldRef = c => {
+        const d = byName.get(c.field);
+        return d && typeof d.path === 'string' && (d.role === 'data' || /\.dqz$/i.test(d.path)) ? { ...c, fieldFile: d.path } : c;
+      };
       if (r.filter_by != null) {
-        const list = Array.isArray(r.filter_by) ? r.filter_by : [r.filter_by];
+        const list = (Array.isArray(r.filter_by) ? r.filter_by : [r.filter_by]).map(c => c && typeof c === 'object' ? fieldRef(c) : c);
         for (const c of list) {
           if (!c || typeof c !== 'object' || typeof c.field !== 'string') throw `${where}: each "filter_by" condition needs a "field" (a data field's name)`;
           if (c.values == null && c.min == null && c.max == null) throw `${where}: "filter_by" on "${c.field}" needs "values", or "min" and/or "max"`;
@@ -209,7 +215,7 @@ export function manifestFromPackage(obj) {
         const c = r.color_by;
         if (!c || typeof c !== 'object' || typeof c.field !== 'string') throw `${where}: "color_by" needs a "field" (a data field's name)`;
         for (const k of ['from', 'to']) if (c[k] != null && !Number.isFinite(c[k])) throw `${where}: "color_by": "${k}" must be a number`;
-        colorBy = c;
+        colorBy = fieldRef(c);
       }
       bundles.push({ file, color, name, visible: r.visible !== false, filterBy, colorBy });
     }

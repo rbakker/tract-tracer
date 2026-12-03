@@ -63,10 +63,24 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage();
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') console.log('  [page ' + m.type() + '] ' + m.text().slice(0, 300)); });
-  page.on('pageerror', e => console.log('  [page error] ' + e));
+  // progress (SHADERTEST lines), errors and warnings into the job's log
+  let started = false, firstError = null;
+  page.on('console', m => {
+    const t = m.text();
+    if (t.startsWith('SHADERTEST ') && !t.startsWith('SHADERTEST_RESULT')) { started = true; console.log('  ' + t); }
+    else if (m.type() === 'error' || m.type() === 'warning') console.log('  [page ' + m.type() + '] ' + t.slice(0, 300));
+  });
+  page.on('pageerror', e => { console.log('  [page error] ' + e); if (!firstError) firstError = String(e); });
   await page.goto(`http://localhost:${PORT}/?shadertest&run`);
-  await page.waitForFunction(() => document.title.startsWith('SHADERTEST '), null, { timeout: 15 * 60 * 1000 });
+  // done (the title), or stuck before the first shader (the page broke on
+  // load: its first error, after 60 s), or the overall limit
+  const t0 = Date.now();
+  for (;;) {
+    if ((await page.title()).startsWith('SHADERTEST ')) break;
+    if (!started && Date.now() - t0 > 60000) throw new Error('the test page did not start' + (firstError ? ': ' + firstError : ' (no error reported; see the log above)'));
+    if (Date.now() - t0 > 25 * 60 * 1000) throw new Error('not finished after 25 minutes; the last shader logged above is the one it hangs on');
+    await new Promise(r => setTimeout(r, 2000));
+  }
   const r = await page.evaluate(() => window.shaderTestResults);
   out(`### Shader test · build ${r.build}`);
   out('');

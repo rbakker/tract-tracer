@@ -34,6 +34,7 @@ const materialOf = e => e.make ? e.make()
   : new THREE.ShaderMaterial({ vertexShader: e.vs, fragmentShader: e.fs, defines: { ...(e.defines || {}) }, side: SIDES[e.side || 'front'] });
 const runEntry = e => e.raw ? testRaw(e.vs, e.fs) : testMaterial(() => materialOf(e));
 
+const TEST_TIMEOUT_MS = 180000;   // per shader: longer than any compile seen (Windows, software device)
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function rendererInfo() {
@@ -69,13 +70,24 @@ async function testMaterial(make) {
   scene.add(new THREE.Mesh(new THREE.PlaneGeometry(), mat));
   const t0 = performance.now();
   let state = 'ok', log = '';
+  // (compileAsync waits for the program forever if the context is lost
+  // meanwhile — a crash: so it races a lost context and a time limit)
+  let tick;
+  const giveUp = new Promise(res => { tick = setInterval(() => {
+    if (lost || gl.isContextLost()) res('lost');
+    else if (performance.now() - t0 > TEST_TIMEOUT_MS) res('timeout');
+  }, 100); });
   try {
-    if (renderer.compileAsync) await renderer.compileAsync(scene, camera);   // (in the background where the browser can)
-    renderer.render(scene, camera);   // (three reports compile errors on first use)
+    const done = renderer.compileAsync ? renderer.compileAsync(scene, camera).then(() => 'ok') : Promise.resolve('ok');
+    const r = await Promise.race([done, giveUp]);
+    if (r === 'timeout') { state = 'fail'; log = 'no answer after ' + Math.round(TEST_TIMEOUT_MS / 1000) + ' s (the compile hangs)'; }
+    else if (r === 'ok') renderer.render(scene, camera);   // (three reports compile errors on first use)
   } catch (e) { state = 'fail'; log = String(e); }
+  clearInterval(tick);
   const ms = Math.round(performance.now() - t0);
   await new Promise(r => setTimeout(r, 300));   // (a crash shows as a lost context, a moment later)
   if (lost || gl.isContextLost()) state = 'lost';
+  else if (state === 'fail') { /* (timeout or exception: as is) */ }
   else if (errors.length) { state = 'fail'; log = errors.join('\n'); }
   else {   // warnings (e.g. Direct3D's X4000) in the program logs
     const warn = new Set();
@@ -99,7 +111,7 @@ async function testRaw(vsSrc, fsSrc) {
   const vs = mk(gl.VERTEX_SHADER, vsSrc), fs = mk(gl.FRAGMENT_SHADER, fsSrc);
   const p = gl.createProgram(); gl.attachShader(p, vs); gl.attachShader(p, fs); gl.linkProgram(p);
   const par = gl.getExtension('KHR_parallel_shader_compile');
-  if (par) while (!lost && !gl.isContextLost() && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR)) await new Promise(r => setTimeout(r, 50));
+  if (par) while (!lost && !gl.isContextLost() && !gl.getProgramParameter(p, par.COMPLETION_STATUS_KHR) && performance.now() - t0 < TEST_TIMEOUT_MS) await new Promise(r => setTimeout(r, 50));
   const ok = !lost && !gl.isContextLost() && gl.getProgramParameter(p, gl.LINK_STATUS);
   const ms = Math.round(performance.now() - t0);
   await new Promise(r => setTimeout(r, 300));
@@ -164,7 +176,9 @@ export function runShaderTest() {
     busy = true;
     for (let i = 0; i < TESTS.length; i++) {
       results[i] = { state: 'run' }; render();
+      console.log(`SHADERTEST ${i + 1}/${TESTS.length} compiling: ${TESTS[i][0]}`);
       results[i] = await runEntry(TESTS[i][1]);
+      console.log(`SHADERTEST ${i + 1}/${TESTS.length} ${results[i].state} ${results[i].ms} ms: ${TESTS[i][0]}`);
       render();
       if (results[i].state === 'lost') {   // (the graphics process went down: the rest would not be fair)
         for (let j = i + 1; j < TESTS.length; j++) results[j] = { state: 'fail', ms: null, log: 'not run: an earlier shader crashed the graphics process' };
