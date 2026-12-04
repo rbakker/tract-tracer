@@ -137,7 +137,10 @@ function parseManifestView(v) {
 //     name of a lookup-table resource (.txt / .lut) for it; "mask" (ours):
 //     the name of a volume resource to apply to it as a mask when the
 //     package opens (as ANATOMY › apply mask: where the mask is 0, so is
-//     the volume); "title": its display name;
+//     the volume); "title": its display name; a label volume also
+//     "visible" (ours): true or a list of regions — shown from the start,
+//     and "meshes" (ours): the name of a .glb resource with its regions'
+//     surfaces (made by atlas_meshes.py);
 //   a tractogram: a path ending in .tck, .trk, .dqz, .tt(.gz); "color" (ours), "title";
 //     "visible" (ours): false — starts off, and is only read when switched on;
 //     "filter_by", "color_by" (ours): FILTER·BY conditions and COLOR·BY on its data fields;
@@ -163,7 +166,7 @@ export function manifestFromPackage(obj) {
   res.forEach((r, i) => {
     if (!r || typeof r !== 'object') throw `datapackage.json resources[${i}] is not an object`;
     if (typeof r.path !== 'string') return;   // an inline table
-    if (r.role === 'data' || r.role === 'sidecar') return;   // a .dqz data file (paired with its tractogram by its uuid), a sidecar (paired by name)
+    if (r.role === 'data' || r.role === 'sidecar' || /\.glb$/i.test(r.path)) return;   // (a .glb: a label volume's "meshes")   // a .dqz data file (paired with its tractogram by its uuid), a sidecar (paired by name)
     const file = r.path, name = typeof r.title === 'string' ? r.title : null;
     if (r.role === 'markers' || MARKERS_RE.test(file)) {
       if (!/\.json$/i.test(file)) throw `datapackage.json resource "${r.name}": a "markers" resource must be a .json graph file (best: <name>.markers.json)`;
@@ -186,7 +189,23 @@ export function manifestFromPackage(obj) {
           throw `datapackage.json resource "${r.name}": "mask" must name another volume resource of the package (role "mask")`;
         mask = m.path;
       }
-      volumes.push({ file, type, name, labels, mask });
+      // a label volume: "visible" — true (all its regions), or a list of
+      // region values / names / hierarchy groups — shown from the start (in
+      // 3D, and filled in the sections); "meshes" — the name of a .glb
+      // resource with its regions' surfaces, used instead of building them
+      let visible = null, meshes = null;
+      if (type === 'label' && r.visible != null && r.visible !== false) {
+        if (r.visible !== true && !(Array.isArray(r.visible) && r.visible.every(x => typeof x === 'string' || Number.isFinite(x))))
+          throw `datapackage.json resource "${r.name}": "visible" must be true, false or a list of region values or names`;
+        visible = r.visible === true ? true : r.visible.slice();
+      }
+      if (r.meshes != null) {
+        const g = byName.get(r.meshes);
+        if (!g || typeof g.path !== 'string' || !/\.glb$/i.test(g.path))
+          throw `datapackage.json resource "${r.name}": "meshes" must name a .glb resource of the package`;
+        meshes = g.path;
+      }
+      volumes.push({ file, type, name, labels, mask, visible, meshes });
     } else if (TRACT_RE.test(file) || r.role === 'tractogram') {
       let color = null;
       if (r.color != null) { color = normalizeManifestColor(r.color); if (color === null) throw `datapackage.json resource "${r.name}": "color" must be "#rrggbb" or [r, g, b]`; }
@@ -348,7 +367,13 @@ export function resolveManifestVolumes(manifest, files, manifestFile = null) {
       maskFile = fileFor(v.mask);
       if (!maskFile) missing.push(v.mask);
     }
-    return { file, type: v.type, name: v.name || (file ? stripPathExt(file.name) : v.file), lutFile, maskFile };
+    let meshesFile = null;   // (datapackage.json only)
+    if (v.meshes) {
+      meshesFile = fileFor(v.meshes);
+      if (!meshesFile) missing.push(v.meshes);
+    }
+    return { file, type: v.type, name: v.name || (file ? stripPathExt(file.name) : v.file), lutFile, maskFile,
+             visible: v.visible || null, meshesFile };
   });
   if (missing.length) throw `${manifest.type === 'datapackage' ? 'datapackage.json' : 'index.json'} references file(s) not present in the drop: ${[...new Set(missing)].join(', ')}`;
   return resolved;

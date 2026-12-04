@@ -13,11 +13,20 @@
 // "All" is every region switched on since the label volume was chosen; a
 // different label volume starts an empty set.
 //
-// Meshes are built in a worker (region-mesh-worker.js: surface nets on the
+// Meshes are built in workers (region-mesh-worker.js: surface nets on the
 // region's voxels, rounded within their cells — or, setSurface('voxels'),
 // the voxel faces themselves) and cached per (volume, region), so
 // switching a region off and on again, or going back to an earlier label
-// volume, builds nothing.
+// volume, builds nothing. WORKER POOL: up to POOL_MAX workers build regions
+// side by side; each gets only the region's own box (a 0/1 field, cut out
+// here), so the label volume isn't copied to every worker.
+//
+// MESH FILE: a label volume can come with its regions' surfaces made
+// beforehand (ref.meshes = { file: a .glb, check(meta) → null | why not };
+// atlas_meshes.py; zip-package-spec.md, "meshes"): one mesh per
+// region, its label value in the node's extras ({"label": 17}) or as its
+// name, vertices in world mm. Those are used as they are (surface
+// 'smooth'); a region the file doesn't have is built as usual.
 //
 // Shading follows the scene's light (point light or direction, ambient,
 // depth falloff). Glass uses the glass brain's RIM and OPACITY settings:
@@ -34,6 +43,10 @@
 // (setSurface('voxels'): the nearest voxel only — squares, as the cubes).
 
 import { LIGHT_FALLOFF_GLSL, CLIP3D_GLSL, makeClipUniforms } from './scene3d.js';
+
+// at most this many workers build regions at once (fewer on a small CPU)
+const POOL_MAX = 6;
+const PAD = 1;   // background voxels around a region's box (as in the worker)
 
 export const VS = `
 varying vec3 vWorldPos;
@@ -229,6 +242,47 @@ export function voxelGeometry(THREE, invAb, pos, nrm, idx) {
   return g;
 }
 
+// per region (label value, or ROI bit v for an ROI set) its voxel box
+// [x0, y0, z0, x1, y1, z1], in one pass over the volume
+function boxesOf(raw, [nx, ny, nz], bits = false) {
+  const boxes = new Map();
+  const grow = (v, x, y, z) => {
+    const b = boxes.get(v);
+    if (!b) { boxes.set(v, [x, y, z, x, y, z]); return; }
+    if (x < b[0]) b[0] = x; if (x > b[3]) b[3] = x;
+    if (y < b[1]) b[1] = y; if (y > b[4]) b[4] = y;
+    if (z < b[2]) b[2] = z; if (z > b[5]) b[5] = z;
+  };
+  let o = 0;
+  for (let z = 0; z < nz; z++) for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++, o++) {
+    const v = raw[o];
+    if (v === 0) continue;
+    if (!bits) { grow(v, x, y, z); continue; }
+    for (let m = v >>> 0, i = 1; m; m >>>= 1, i++) if (m & 1) grow(i, x, y, z);
+  }
+  return boxes;
+}
+// indexed geometries (position, normal) joined into one
+function mergeGeometries(THREE, parts) {
+  let nv = 0, ni = 0;
+  for (const g of parts) { nv += g.getAttribute('position').count; ni += g.index ? g.index.count : g.getAttribute('position').count; }
+  const P = new Float32Array(3 * nv), N = new Float32Array(3 * nv), I = new Uint32Array(ni);
+  let ov = 0, oi = 0;
+  for (const g of parts) {
+    const p = g.getAttribute('position'), n = g.getAttribute('normal'), c = p.count;
+    for (let i = 0; i < c; i++) { P[3 * (ov + i)] = p.getX(i); P[3 * (ov + i) + 1] = p.getY(i); P[3 * (ov + i) + 2] = p.getZ(i);
+      N[3 * (ov + i)] = n.getX(i); N[3 * (ov + i) + 1] = n.getY(i); N[3 * (ov + i) + 2] = n.getZ(i); }
+    if (g.index) for (let i = 0; i < g.index.count; i++) I[oi++] = g.index.getX(i) + ov; else for (let i = 0; i < c; i++) I[oi++] = i + ov;
+    ov += c;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  g.setIndex(new THREE.BufferAttribute(I, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
 export class RegionMeshes {
   // THREE; scene: where the meshes go; render(): redraw the 3D view;
   // colorOf(v): '#rrggbb' of region v; onChange(): the set changed (menus);
@@ -264,11 +318,63 @@ export class RegionMeshes {
     this.clipUniforms = makeClipUniforms();
     this._cap = null;            // the caps (built when first needed, per label volume)
     this._r = new THREE.Vector3(); this._u = new THREE.Vector3();
+    // WORKER POOL: started as needed; a queue of labels to build
+    this.poolSize = Math.max(1, Math.min(POOL_MAX, (navigator.hardwareConcurrency || 2) - 1));
+    this.pool = [];              // { w, busy }
+    this.queue = [];             // labels waiting for a worker (this gen)
+    this.worker = true;          // (workers can be made; false after a failure)
+    this._boxes = null;          // the current volume's region boxes (made at the first request)
+    // MESH FILE: per volume, Map(label → BufferGeometry) once read; while it is read, the
+    // regions added meanwhile wait (this.waiting)
+    this.glb = new Map();        // vol → Map | 'loading' | null (none / unusable)
+    this.waiting = new Set();
+  }
+  _spawn() {
     try {
-      this.worker = new Worker(new URL('./region-mesh-worker.js', import.meta.url), { type: 'module' });
-      this.worker.onmessage = e => this._done(e.data);
-      this.worker.onerror = e => console.warn('region meshes: worker failed', e.message);
-    } catch (e) { console.warn('region meshes: no worker', e); this.worker = null; }
+      const w = new Worker(new URL('./region-mesh-worker.js', import.meta.url), { type: 'module' });
+      const slot = { w, busy: false };
+      w.onmessage = e => { slot.busy = false; this._done(e.data); this._pump(); };
+      w.onerror = e => { console.warn('region meshes: worker failed', e.message); slot.busy = false; this._pump(); };
+      this.pool.push(slot);
+      return slot;
+    } catch (e) { console.warn('region meshes: no worker', e); this.worker = false; return null; }
+  }
+  // hand queued labels to idle workers (starting workers up to poolSize)
+  _pump() {
+    while (this.queue.length) {
+      let slot = this.pool.find(x => !x.busy);
+      if (!slot && this.pool.length < this.poolSize && this.worker) slot = this._spawn();
+      if (!slot) {
+        if (!this.pool.length) { for (const v of this.queue) this.pending.delete(v); this.queue = []; this.onChange(); }   // (no worker at all)
+        return;
+      }
+      const label = this.queue.shift();
+      if (!this.pending.has(label)) continue;
+      let job;
+      try { job = this._field(label); }
+      catch (e) { this.pending.delete(label); console.warn('region meshes: region ' + label + ':', e); continue; }
+      if (!job) { this._done({ gen: this.gen, label, empty: true }); continue; }
+      slot.busy = true;
+      slot.w.postMessage({ type: 'region', gen: this.gen, label, surface: this.surface, ...job }, [job.m.buffer]);
+    }
+  }
+  // the region's box in the current volume, padded, as a 0/1 field
+  _field(label) {
+    const ref = this.ref;
+    if (!this._boxes) this._boxes = boxesOf(ref.raw, ref.shape, !!ref.bits);
+    const bx = this._boxes.get(label);
+    if (!bx) return null;
+    const [nx, ny] = ref.shape, raw = ref.raw;
+    const ox = bx[0] - PAD, oy = bx[1] - PAD, oz = bx[2] - PAD;
+    const X = bx[3] - bx[0] + 1 + 2 * PAD, Y = bx[4] - bx[1] + 1 + 2 * PAD, Z = bx[5] - bx[2] + 1 + 2 * PAD, XY = X * Y;
+    const m = new Uint8Array(X * Y * Z);
+    const bit = ref.bits ? (1 << (label - 1)) >>> 0 : 0;
+    for (let k = PAD; k < Z - PAD; k++) for (let j = PAD; j < Y - PAD; j++) {
+      let s = (ox + PAD) + nx * ((oy + j) + ny * (oz + k)), d = PAD + X * j + XY * k;
+      if (ref.bits) { for (let i = PAD; i < X - PAD; i++, s++, d++) if ((raw[s] & bit) !== 0) m[d] = 1; }
+      else for (let i = PAD; i < X - PAD; i++, s++, d++) if (raw[s] === label) m[d] = 1;
+    }
+    return { m, X, Y, Z, ox, oy, oz };
   }
 
   // The current label volume ({ vol, raw, shape, invAb, bits } or null).
@@ -276,20 +382,72 @@ export class RegionMeshes {
   // so regions may overlap. Another volume empties the set (its meshes
   // stay cached).
   setRef(ref) {
-    if (ref && this.vol === ref.vol) { this.ref = ref; return; }
+    if (ref && this.vol === ref.vol) {
+      this.ref = ref;
+      if (ref.meshes && ref.meshes.file && !this.glb.has(ref.vol)) this._readGlb(ref);   // (a mesh file given later)
+      return;
+    }
     this.clear(false);
     this._dropCaps();
     this.ref = ref; this.vol = ref ? ref.vol : null; this.gen++;
-    this.pending.clear();
-    if (ref && this.worker) {
+    this.pending.clear(); this.queue = []; this.waiting.clear(); this._boxes = null;
+    if (ref) {
       if (!this.cache.has(ref.vol)) this.cache.set(ref.vol, new Map());
-      this._postVolume();
+      if (ref.meshes && ref.meshes.file && !this.glb.has(ref.vol)) this._readGlb(ref);
     }
     this._changed();   // (redraw now: the old volume's meshes are gone)
   }
-  _postVolume() {
-    const ref = this.ref;
-    this.worker.postMessage({ type: 'volume', gen: this.gen, raw: ref.raw.slice(), shape: ref.shape.slice(), bits: !!ref.bits, surface: this.surface });
+
+  // ── MESH FILE ──
+  async _readGlb(ref) {
+    const vol = ref.vol, name = ref.meshes.file.name;
+    this.glb.set(vol, 'loading');
+    let out = null;
+    try {
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
+      const buf = await ref.meshes.file.arrayBuffer();
+      const gltf = await new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
+      const meta = (gltf.asset && gltf.asset.extras && gltf.asset.extras['tractogram.observer']) || null;
+      const why = ref.meshes.check ? ref.meshes.check(meta) : null;
+      if (why) console.warn('region meshes: ' + name + ' not used (' + why + '); the regions are built instead');
+      else {
+        out = new Map();
+        gltf.scene.updateMatrixWorld(true);
+        gltf.scene.traverse(o => {
+          if (!o.isMesh || !o.geometry) return;
+          let label = null;
+          for (let p = o; p && label == null; p = p.parent) {
+            const u = p.userData || {};
+            if (Number.isFinite(u.label)) label = u.label;
+            else if (/^-?\d+$/.test(p.name || '')) label = +p.name;
+          }
+          if (label == null) return;
+          let g = o.geometry;
+          if (!o.matrixWorld.equals(new this.THREE.Matrix4())) g = g.clone().applyMatrix4(o.matrixWorld);
+          if (!g.getAttribute('normal')) g.computeVertexNormals();
+          g.computeBoundingSphere();
+          if (out.has(label)) {   // (several pieces of one region: joined)
+            const parts = [out.get(label), g];
+            g = mergeGeometries(this.THREE, parts);
+          }
+          out.set(label, g);
+        });
+        console.info('region meshes: ' + out.size + ' regions from ' + name);
+      }
+    } catch (e) { console.warn('region meshes: could not read ' + name + ' (' + ((e && e.message) || e) + '); the regions are built instead'); out = null; }
+    this.glb.set(vol, out);
+    if (this.vol !== vol) return;
+    // the regions added while the file was read
+    const wait = [...this.waiting];
+    this.waiting.clear();
+    for (const v of wait) if (this.set.has(v)) this._fetch(v);
+    this._changed();
+  }
+  // the mesh file's surface of region v (surface 'smooth' only)
+  _fromFile(v) {
+    if (this.surface !== 'smooth') return undefined;
+    const m = this.glb.get(this.vol);
+    return m instanceof Map && m.has(v) ? m.get(v) : undefined;
   }
   // How region surfaces are built (region-mesh-worker.js): 'smooth' (on the
   // voxels, rounded within their cells) or 'voxels' (every voxel step, lit
@@ -302,16 +460,15 @@ export class RegionMeshes {
     if (!this.ref) return;
     this.cache.set(this.vol, new Map());
     if (this._cap) this._cap.mat.uniforms.u_nearest.value = style === 'voxels' ? 1 : 0;
-    this.gen++; this.pending.clear();
-    if (this.worker) this._postVolume();
-    for (const [v, e] of this.set) { this._drop(e); e.mesh = null; e.back = null; this._request(v); }
+    this.gen++; this.pending.clear(); this.queue = [];
+    for (const [v, e] of this.set) { this._drop(e); e.mesh = null; e.back = null; if (!this.waiting.has(v)) this._fetch(v); }
     this._changed();
   }
 
   get size() { return this.set.size; }
   has(v) { return this.set.has(v); }
   focused(v) { const e = this.set.get(v); return !!(e && e.focus); }
-  building(v) { return this.pending.has(v); }
+  building(v) { return this.pending.has(v) || this.waiting.has(v); }
   isSolo(v) {
     const e = this.set.get(v);
     if (!e || !e.focus) return false;
@@ -340,6 +497,15 @@ export class RegionMeshes {
     else if (!on && this.set.has(v)) { this._drop(this.set.get(v)); this.set.delete(v); }
     else return;
     this._changed();
+  }
+  // several at once (one update of the menus)
+  setMembers(values, on) {
+    let any = false;
+    for (const v of values) {
+      if (on && !this.set.has(v)) { this._add(v, true); any = true; }
+      else if (!on && this.set.has(v)) { this._drop(this.set.get(v)); this.set.delete(v); any = true; }
+    }
+    if (any) this._changed();
   }
   // all regions in the set solid (on) or glass
   setAllFocus(on) {
@@ -591,14 +757,22 @@ export class RegionMeshes {
 
   _add(v, focus) {
     this.set.set(v, { focus, mesh: null });
+    if (this.glb.get(this.vol) === 'loading') { this.waiting.add(v); return; }
+    this._fetch(v);
+  }
+  // region v's mesh: from the cache, the mesh file, else built
+  _fetch(v) {
     const cached = this.cache.get(this.vol);
     if (cached && cached.has(v)) { this._mesh(v, cached.get(v)); return; }
+    const f = this._fromFile(v);
+    if (f !== undefined) { cached.set(v, f); this._mesh(v, f); return; }
     this._request(v);
   }
   _request(v) {
-    if (!this.worker || this.pending.has(v)) return;
+    if (!this.worker || !this.ref || this.pending.has(v)) return;
     this.pending.add(v);
-    this.worker.postMessage({ type: 'mesh', gen: this.gen, label: v });
+    this.queue.push(v);
+    this._pump();
   }
 
   _done(msg) {
@@ -606,7 +780,8 @@ export class RegionMeshes {
     this.pending.delete(msg.label);
     if (msg.error) { console.warn('region meshes: region ' + msg.label + ':', msg.error); this.onChange(); return; }
     const geo = msg.empty ? null : this._geometry(msg.positions, msg.normals, msg.indices);
-    this.cache.get(this.vol).set(msg.label, geo);
+    const cached = this.cache.get(this.vol);
+    if (cached) cached.set(msg.label, geo);
     if (this.set.has(msg.label)) this._mesh(msg.label, geo);
     this._changed();
   }

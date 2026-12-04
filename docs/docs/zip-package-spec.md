@@ -50,6 +50,7 @@ and gets no new features.
 | `*.json` next to a volume | its BIDS sidecar (`sub-01_dwi.json` for `sub-01_dwi.nii.gz`) |
 | `*.bval`, `*.bvec` | a DWI series' gradient table (FSL), paired by name |
 | `*.txt`, `*.lut`, `*_dseg.tsv` | lookup tables for label volumes (FreeSurfer, ITK-SNAP, BIDS) |
+| `*.glb` | a label volume's region surfaces (binary glTF; see `meshes`) |
 | `*.tck`, `*.trk`, `*.dqz`, `*.tt`, `*.tt.gz`, `*.trx` | streamlines: MRtrix, TrackVis, compressed `.tck`, DSI Studio, TRX |
 | `*.dqz` (data) | per-point or per-streamline data of a `.dqz` tractogram |
 | `*.markers.json` | a markers file: a graph file of its own (points, links, regions; see `graph-format.md`) |
@@ -113,6 +114,8 @@ A resource whose `path` ends in `.nii`, `.nii.gz`, `.mif` or `.webm`.
 | `role` | **ours** | `"anat"` (default), `"label"` or `"mask"`; also `"label"` when a region table places its regions in it |
 | `labels` | **ours** | the `name` of the lookup-table resource for **this** volume (with `"label"`) |
 | `mask` | **ours** | the `name` of a mask volume of the package, applied to this volume from the start |
+| `visible` | **ours** | a label volume: `true`, or a list of regions, shown from the start (see below) |
+| `meshes` | **ours** | a label volume: the `name` of a `.glb` resource with its regions' surfaces (see below) |
 | `space` | **ours** | its coordinate space, if it differs from the package's |
 
 The roles:
@@ -133,6 +136,48 @@ mask is 0, the volume counts as 0. This way a zip with a full-head scan and
 a brain mask opens showing the brain. The user can switch the mask off or
 choose another. The mask and the volume only need to share world space,
 not the same grid. Several volumes can share one mask.
+
+**`visible`: regions shown from the start** (label volumes). By default a
+label volume is loaded but its regions are off. With `"visible": true` it
+becomes the label volume the app works with (as if chosen under
+PARCELLATION), and all its regions are shown: as surfaces in 3D, and
+filled in the sections. A list shows some of them; each item is a region
+value (`17`), a region name from its lookup table (`"Left-Hippocampus"`),
+or a group of its hierarchy (`"frontal lobe"`: all regions in it). Names
+are matched without regard to case; an item that matches nothing gives a
+warning in the console. `false` is the same as leaving it out.
+
+**`meshes`: region surfaces made beforehand** (label volumes). Without
+them the app builds each region's surface in the browser when it is first
+shown, which takes a while for a whole atlas. A `.glb` file (binary glTF)
+with the surfaces makes them appear at once:
+
+```json
+{ "name": "atlas",        "path": "atlas_dseg.nii.gz", "role": "label",
+  "labels": "atlas-lut",  "meshes": "atlas-meshes", "visible": true },
+{ "name": "atlas-meshes", "path": "atlas_dseg.glb", "mediatype": "model/gltf-binary" }
+```
+
+`atlas_meshes.py` makes the file from the label volume (smoothed, with
+fewer triangles, small islands removed) and can add both entries to the
+`datapackage.json`:
+
+```
+python atlas_meshes.py atlas_dseg.nii.gz --lut atlas_dseg.txt --package datapackage.json --visible
+```
+
+The file holds one mesh per region. The region's label value is in the
+node's `extras` (`{"label": 17}`) or is the node's name. The vertices are in
+world mm, the label volume's voxel-to-world matrix applied (sform, else
+qform). It records the volume it was made from
+(`asset.extras["tractogram.observer"]`: `file`, `shape`, `affine`). When
+those don't match the label volume, the app warns in the console and
+builds the regions itself. A region the file doesn't have is also built.
+The file's surfaces are used with the regions' default surface (smooth).
+With *voxels* chosen, the app builds them.
+
+A `.glb` not named by `meshes` goes with the label volume of the same name
+(`atlas_dseg.glb` or `atlas_dseg.meshes.glb` ↔ `atlas_dseg.nii.gz`).
 
 ### A tractogram
 

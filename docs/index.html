@@ -1466,7 +1466,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-12-03a');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-04a');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -5013,6 +5013,8 @@ async function ensureLabelRef() {
 function setLabelRef(ref) {
   endLabelSrc = ref;
   console.info('label volume in memory:', ref ? ref.vol.label : '---');
+  // its regions' surfaces made beforehand (a .glb: "meshes" in datapackage.json)
+  if (ref && ref.vol.meshFile) ref.meshes = { file: ref.vol.meshFile, check: meta => meshFileMismatch(ref.vol, meta) };
   if (regionMeshes) regionMeshes.setRef(ref);
   updateSlicesA(); updateSlicesB();  // the sections' outlines
   syncEndLabelRadios();
@@ -5021,6 +5023,54 @@ function setLabelRef(ref) {
   dataStore.refresh();
   labelUiChanged();
   regionProbeChanged();
+  applyStartRegions();
+}
+// A mesh file (tools/atlas_meshes.py) records the label volume it was made
+// from (asset.extras["tractogram.observer"]: shape, affine): another grid
+// → why it doesn't fit (its regions are then built instead), else null.
+function meshFileMismatch(vol, meta) {
+  if (!meta) return null;   // (made elsewhere: trusted)
+  const A = vol.Ab, sh = vol.gridShape;
+  if (Array.isArray(meta.shape) && sh && meta.shape.slice(0, 3).join() !== sh.join())
+    return 'made for a ' + meta.shape.slice(0, 3).join('×') + ' volume, this one is ' + sh.join('×');
+  if (Array.isArray(meta.affine) && A && A.length === 4) {
+    for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) {
+      const mine = c < 3 ? A[r][c] : A[3][r], theirs = meta.affine[r] && meta.affine[r][c];
+      if (!(Math.abs(mine - theirs) <= 1e-3 * (1 + Math.abs(mine)))) return 'made for a volume with another voxel-to-world matrix';
+    }
+  }
+  return null;
+}
+// "visible" of a label volume (datapackage.json): once it is the label
+// volume in memory and its lookup table is attached, its regions go into
+// 3D (filled in the sections too) — true: all; a list: region values,
+// region names, or groups of its hierarchy (all their regions). Once.
+function applyStartRegions() {
+  const ref = endLabelSrc, vol = ref && ref.vol;
+  if (!vol || !vol.startRegions || !vol._startReady || vol._startDone || !regionMeshes || regionMeshes.ref !== ref) return;
+  vol._startDone = true;
+  const info = labelInfoOf(vol), vals = info && info.values;
+  if (!vals || !vals.length) return;
+  const spec = vol.startRegions;
+  let want = vals;
+  if (spec !== true) {
+    const present = new Set(vals), out = new Set(), map = labelMapOf(vol), tree = labelTreeOf(vol);
+    const leaves = nd => { const o = []; if (nd.index != null && present.has(nd.index)) o.push(nd.index); for (const c of nd.children || []) o.push(...leaves(c)); return o; };
+    for (const x of spec) {
+      if (typeof x === 'number') { if (present.has(x)) out.add(x); else console.warn('datapackage.json "visible": region ' + x + ' is not in ' + vol.label); continue; }
+      const key = x.toLowerCase();
+      let found = false;
+      if (map) for (const [v, e] of map) if (e && e.name && e.name.toLowerCase() === key && present.has(v)) { out.add(v); found = true; }
+      if (!found && tree) {
+        const walk = nds => { for (const nd of nds) { if (String(nd.name || '').toLowerCase() === key) { for (const v of leaves(nd)) out.add(v); found = true; } walk(nd.children || []); } };
+        walk(tree.roots || []);
+      }
+      if (!found) console.warn('datapackage.json "visible": no region or group "' + x + '" in ' + vol.label);
+    }
+    want = vals.filter(v => out.has(v));
+  }
+  regionMeshes.setMembers(want, true);
+  console.info('datapackage.json, "' + vol.label + '": ' + want.length + ' region' + (want.length === 1 ? '' : 's') + ' shown' + (vol.meshFile ? ' (surfaces from ' + vol.meshFile.name + ')' : ''));
 }
 // The region at a world point in the label volume in memory: [value, name] or null.
 function labelRefAt(p) {
@@ -8519,6 +8569,8 @@ async function dispatchOpenedFiles(rawFiles){
     const withoutManifest = rawFiles.filter(f => !isManifestName(f.name));
     r = await MultiFileOpener.open(withoutManifest);
   }
+  // a label volume's region surfaces (.glb, tools/atlas_meshes.py): not a volume
+  for (const e of r.entries || []) if (e.kind === 'anat' && e.file && /\.glb$/i.test(e.file.name || '')) e.kind = 'meshes';
   const fresh = !volumes.length && !trckParents.length && !markerSets.length;   // (nothing loaded: as a replace)
   const mode = await decideDropMode(r, rawFiles);
   if (!mode) return false; // cancelled
@@ -8618,6 +8670,8 @@ async function dispatchOpenedFiles(rawFiles){
       const vol = makeVolume(v.file, { label: v.name, category: v.type === 'label' ? 'parcellation' : 'anatomy', source: 'manifest' });
       vol.manifestType = v.type;
       if (v.lutFile) manifestLut.set(v.lutFile, vol);
+      if (v.type === 'label' && v.visible) vol.startRegions = v.visible;   // (see applyStartRegions)
+      if (v.meshesFile) vol.meshFile = v.meshesFile;
       newVols.push(vol);
     }
     // "mask": a volume of the package applied to this one from the start
@@ -8704,6 +8758,20 @@ async function dispatchOpenedFiles(rawFiles){
     if (!target && lutEntries.length === 1 && newVols.length) pendingAutoLut = { lut, vols: newVols.slice() };
   }
   if (pendingAutoLut && resolveAutoLut() === activeVolume) activeChanged = true;
+
+  // Region surfaces (.glb) the manifest doesn't name: with the label volume
+  // of the same name (atlas.glb, atlas.meshes.glb ↔ atlas.nii.gz)
+  for (const e of entries.filter(x => x.kind === 'meshes' && !isDup(x.file))) {
+    if (volumes.some(v => v.meshFile === e.file)) continue;
+    const base = e.file.name.split('/').pop().replace(/\.glb$/i, '').replace(/[._-]meshes$/i, '').toLowerCase();
+    const vol = [...newVols, ...[...volumes].reverse()].find(v => v.file && volumeBaseName(v.file.name).toLowerCase() === base);
+    if (vol) { vol.meshFile = e.file; if (endLabelSrc && endLabelSrc.vol === vol) setLabelRef({ ...endLabelSrc }); }
+    else console.warn(e.file.name + ': no label volume of that name (name it after the volume, or give the volume "meshes" in datapackage.json)');
+  }
+  // "visible" on a label volume (datapackage.json): it becomes the label
+  // volume in memory, and its regions are shown from the start
+  const startVol = newVols.find(v => v.startRegions);
+  if (startVol) { startVol._startReady = true; chooseLabelVolume(startVol); applyStartRegions(); }
 
   // Gradient tables (FSL .bval + .bvec): with the volume of the same name
   // (sub-01_dwi.bval ↔ sub-01_dwi.nii.gz) — this drop's, then earlier
@@ -9116,11 +9184,11 @@ function buildLabelList(vol, el, rm = regionMeshes) {
     cb.checked = on === vals.length; cb.indeterminate = on > 0 && on < vals.length;
     cb.title = on === vals.length ? 'all regions in 3D — click: none' : 'click: all regions in 3D';
     cb.addEventListener('click', e => e.stopPropagation());
-    cb.addEventListener('change', () => { for (const x of vals) rm.setMember(x, on < vals.length); });
+    cb.addEventListener('change', () => rm.setMembers(vals, on < vals.length));
     head.appendChild(cb);
     // the sun is always there; greyed while no region is in 3D (a click then adds all, solid)
     const all = rm.size > 0 && rm.allFocused;
-    const fb = makeFocusButton(all, () => { if (!rm.size) for (const x of vals) rm.setMember(x, true); else rm.setAllFocus(!all); },
+    const fb = makeFocusButton(all, () => { if (!rm.size) rm.setMembers(vals, true); else rm.setAllFocus(!all); },
       !rm.size ? 'click: all regions in 3D' : all ? 'all regions solid — click: all glass' : 'click: all regions solid');
     if (!rm.size) fb.classList.add('grey');
     else if (!all && rm.anyFocused) fb.classList.add('mixed');
@@ -9208,11 +9276,11 @@ function buildLabelTreeRows(vol, list, rm, vals, meshes, tree) {
       cb.checked = on === vs.length; cb.indeterminate = on > 0 && on < vs.length;
       cb.title = on === vs.length ? 'all its regions in 3D — click: none' : 'click: all its regions in 3D';
       cb.addEventListener('click', e => e.stopPropagation());
-      cb.addEventListener('change', () => { const want = on < vs.length; for (const v of vs) rm.setMember(v, want); });
+      cb.addEventListener('change', () => rm.setMembers(vs, on < vs.length));
       row.appendChild(cb);
       const inSet = vs.filter(v => rm.has(v)), allFoc = inSet.length > 0 && inSet.every(v => rm.focused(v));
       const fb = makeFocusButton(allFoc, () => {
-        if (!inSet.length) { for (const v of vs) rm.setMember(v, true); return; }
+        if (!inSet.length) { rm.setMembers(vs, true); return; }
         for (const v of inSet) if (rm.focused(v) === allFoc) rm.toggleFocus(v);
       }, !inSet.length ? 'click: all its regions in 3D' : allFoc ? 'its regions solid — click: glass' : 'click: its regions solid');
       if (!inSet.length) fb.classList.add('grey'); else if (!allFoc && inSet.some(v => rm.focused(v))) fb.classList.add('mixed');

@@ -21,6 +21,10 @@
 //          surface: 'smooth' (default: on the voxels, rounded within
 //          their cells) or 'voxels' (the voxel faces, lit flat))
 //          { type: 'mesh', gen, label }
+//          { type: 'region', gen, label, surface, m: Uint8Array, X, Y, Z, ox, oy, oz }
+//          (the worker pool, region-meshes.js: the region's box as a 0/1
+//          field, padded with one background voxel; grid point (i,j,k) =
+//          voxel (ox+i, oy+j, oz+k) — no volume needed)
 // Reply    { gen, label, positions, normals: Float32Array, indices: Uint32Array }
 //          { gen, label, empty: true }  or  { gen, label, error }
 //
@@ -69,7 +73,10 @@ function meshOf(label) {
     if (vol.bits) { const bit = (1 << (label - 1)) >>> 0; for (let i = PAD; i < X - PAD; i++, s++, d++) if ((raw[s] & bit) !== 0) m[d] = 1; }
     else for (let i = PAD; i < X - PAD; i++, s++, d++) if (raw[s] === label) m[d] = 1;
   }
-  if (vol.surface === 'voxels') return voxelFaces(m, X, Y, Z, ox, oy, oz);
+  return meshOfField(m, X, Y, Z, ox, oy, oz, vol.surface);
+}
+function meshOfField(m, X, Y, Z, ox, oy, oz, surface) {
+  if (surface === 'voxels') return voxelFaces(m, X, Y, Z, ox, oy, oz);
   // 'smooth': the surface on the voxels themselves (the 0.5 level of the
   // 0/1 field), then rounded within each vertex's own cell (relaxInCells)
   return relaxInCells(surfaceNets(m, X, Y, Z, ISO, ox, oy, oz));
@@ -377,6 +384,12 @@ self.onmessage = e => {
     const { gen, label } = msg;
     if (!vol || vol.gen !== gen) { self.postMessage({ gen, label, error: 'volume not loaded' }); return; }
     try { reply({ gen, label }, meshOf(label)); }
+    catch (err) { self.postMessage({ gen, label, error: String(err && err.message || err) }); }
+    return;
+  }
+  if (msg.type === 'region') {
+    const { gen, label } = msg;
+    try { reply({ gen, label }, meshOfField(msg.m, msg.X, msg.Y, msg.Z, msg.ox, msg.oy, msg.oz, msg.surface || 'smooth')); }
     catch (err) { self.postMessage({ gen, label, error: String(err && err.message || err) }); }
     return;
   }
