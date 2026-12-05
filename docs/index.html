@@ -381,9 +381,14 @@ body.left-folded #rail{display:none;}   /* folded: the rail goes too; ☰ brings
 /* the menu (showCtxMenu; 3D and sections): one summary row per kind, folding out in place */
 .hover-tip.ctx-menu{flex-direction:column;align-items:stretch;gap:1px;width:calc(290px * var(--z3d));max-width:calc(100vw - 12px);
   overflow-y:auto;overflow-x:hidden;padding:4px 26px 5px 4px;cursor:default;}
+/* its title bar: what the menu is, and × — stays at the top when the menu scrolls */
+.hover-tip .ctx-title{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;
+  margin:0 calc(-6px / var(--z3d)) 4px calc(-8px / var(--z3d));padding:3px 4px 3px 8px;   /* (zoomed, as every child of the menu: the margins undo the menu's padding, .ctx-label's) */
+  background:var(--panel);border-bottom:1px solid var(--border);
+  color:var(--dim);font-size:9px;letter-spacing:0.12em;text-transform:uppercase;cursor:move;}
 .hover-tip.ctx-menu.ctx-pinned{border-color:var(--accent);}
-.hover-tip .ctx-x{position:absolute;top:2px;right:3px;background:none;border:none;color:var(--dim);cursor:pointer;
-  font-size:13px;line-height:1;padding:0 2px;font-family:inherit;visibility:hidden;zoom:var(--z3d);}
+.hover-tip .ctx-x{position:static;background:none;border:none;color:var(--dim);cursor:pointer;
+  font-size:13px;line-height:1;padding:0 2px;font-family:inherit;visibility:hidden;}   /* (in the title bar: zoomed with it) */
 .hover-tip.ctx-pinned .ctx-x{visibility:visible;}
 .hover-tip .ctx-x:hover{color:var(--bright);}
 .hover-tip .ctx-caret{cursor:inherit;}
@@ -410,6 +415,7 @@ body.left-folded #rail{display:none;}   /* folded: the rail goes too; ☰ brings
 .hover-tip .mt-card-in .mt-file{margin-top:0;}
 /* (older context-label styles, still used by the rows) */
 .hover-tip.ctx-label{position:fixed;z-index:5000;gap:1px;padding:4px 6px 5px 8px;}
+.hover-tip.ctx-label.ctx-menu{padding-top:0;}   /* (the title bar at the very top: nothing scrolls by above it) */
 .hover-tip .ctx-head{font-size:7px;letter-spacing:0.14em;text-transform:uppercase;color:var(--dim);opacity:0.95;margin-top:7px;margin-bottom:1px;}
 .hover-tip .ctx-head:first-child{margin-top:0;}
 .hover-tip .ctx-line{display:flex;align-items:center;gap:5px;min-height:16px;min-width:0;}
@@ -815,7 +821,26 @@ input[type=file]{display:none;}
   color:var(--dim);font:600 12px/1 system-ui,sans-serif;cursor:pointer;}
 .label-badge-more:hover{color:var(--accent);}
 .label-badge-more:disabled{opacity:0.35;cursor:default;color:var(--dim);}
-.pick-strip{position:absolute;right:12px;top:10px;left:auto;transform:none;z-index:5;pointer-events:auto;}
+/* the point balloon: a round (i) next to a clicked point, its tail toward the point
+   (stopping short of it: the cursor marks the point) — drawn as the other overlays:
+   white, with a dark outline */
+.point-balloon{position:fixed;inset:0;z-index:4000;pointer-events:none;display:none;}   /* (above the 3D view, #middle: 100; below the menu: 5000) */
+.point-balloon .pb-shape{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;}
+.point-balloon .pb-shape path{fill:rgba(0,0,0,0.25);stroke-linejoin:round;}
+.point-balloon .pb-shape .pb-under{stroke:rgba(0,0,0,0.7);stroke-width:4;}
+.point-balloon .pb-shape .pb-over{fill:none;stroke:#fff;stroke-width:1.5;}
+.point-balloon .pb-i{position:absolute;width:24px;height:24px;margin:0;padding:0;border:none;border-radius:50%;
+  background:none;pointer-events:auto;cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff;}
+.point-balloon .pb-i svg{overflow:visible;}
+.point-balloon .pb-label{display:none;padding:0 9px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font:600 11px/24px 'JetBrains Mono',monospace;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000;}
+.point-balloon.pb-named .pb-label{display:block;}
+.point-balloon.pb-named .pb-i{width:auto;border-radius:12px;}
+.point-balloon.pb-named .pb-i svg{display:none;}
+.point-balloon.pb-named .pb-i:hover .pb-label{color:var(--accent);}
+.point-balloon .pb-i svg *{fill:currentColor;stroke:rgba(0,0,0,0.75);stroke-width:1.6px;paint-order:stroke;stroke-linejoin:round;}
+.point-balloon.hover .pb-over{stroke:var(--accent);}
+.point-balloon .pb-i:hover{color:var(--accent);}
 #mprogress{position:absolute;bottom:44px;left:50%;transform:translateX(-50%);
   color:var(--bright);letter-spacing:0.1em;text-align:center;line-height:1.6;
   pointer-events:none;white-space:nowrap;background:var(--panel);
@@ -1466,7 +1491,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-12-04a');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-05j');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -2336,14 +2361,15 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
     const c = getCanvas();
     let dragBtn = -1;          // active drag button: 0=left(place), 2=right(pan)
     let dragLast = null;       // {x,y} last drag position for pan
-    // The menu (as in 3D): a right-click — Control-click on a Mac, a long
-    // press on touch — that doesn't move (right-drag pans). It doesn't move
-    // the cursor.
+    // A click (not a drag) places the cursor and shows the point balloon
+    // (its (i), or a click on the same spot: the menu); a long press on
+    // touch opens the menu at once. Right-drag (Control-drag) pans; a
+    // right-click alone does nothing.
     let downAt = null, moved = false, holdTimer = 0;
     const LONG_PRESS_MS = 550;
     // A marker: hovering outlines it (here and in 3D); a click on it moves
-    // the cursor to it and opens the menu, the marker folded out — a drag
-    // from it moves the cursor as anywhere.
+    // the cursor to it and shows the balloon with its name (the menu: the
+    // marker folded out) — a drag from it moves the cursor as anywhere.
     let pressMk = null, hoverMk = false;
     function markerUnder(e) {
       if (!markerSets.length || !state.get('anat.file') || (tag === 'src' && paintActive())) return null;
@@ -2361,6 +2387,21 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
       const [ex, ey] = canvasPx(e);
       pickRegionAt(tag, vr.canvasToRas(planeKey, ex, ey, tag));
     }
+    // a click that placed the cursor (or on a marker): the point balloon there
+    function balloonHere(marker = null, e = null) {
+      if (tag === 'src' && paintActive()) return;
+      if (probeOn && probeType === 'region') return;   // (the click picked FROM / TO)
+      const ras = marker ? marker.at : state.get(tag + '.cursor');
+      if (!ras || !state.get('anat.file')) return;
+      showPointBalloon({ where: '2d', ras: ras.slice(), plane: planeKey, tag, marker: !!marker, click: e ? { x: e.clientX, y: e.clientY } : null,
+                         label: marker ? markerBalloonName(marker) : null });
+    }
+    // a click on the spot of this section's balloon: its menu
+    function againHere(e) {
+      if (tag === 'src' && paintActive()) return null;
+      return balloonSameSpot('2d', e.clientX, e.clientY, e.pointerType === 'touch', b => b.plane === planeKey && b.tag === tag);
+    }
+    let again = null;   // (a press on the balloon's spot: the balloon — the cursor stays, the click opens its menu)
     function markerMenu(e, touch = false) {
       const mk = pressMk; pressMk = null;
       if (ctxMenu) hideBundleTooltip(true);
@@ -2455,8 +2496,9 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
           dragBtn = 0; // one finger acts like a left-click: place the cursor
           lastActivePanel[tag] = planeKey;
           positionLabelBadge(tag);
-          const mk = markerUnder(e);
-          if (mk) pressMarker(mk); else { pressMk = null; place(e); }
+          again = againHere(e);
+          const mk = again ? null : markerUnder(e);
+          if (again) pressMk = null; else if (mk) pressMarker(mk); else { pressMk = null; place(e); }
           // held still: the menu
           downAt = { x: e.clientX, y: e.clientY }; moved = false;
           const ev = { clientX: e.clientX, clientY: e.clientY };
@@ -2475,7 +2517,8 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
       positionLabelBadge(tag);
       c.setPointerCapture(e.pointerId);
       pressMk = null;
-      if (dragBtn === 0) { const mk = markerUnder(e); if (mk) pressMarker(mk); else place(e); }
+      again = dragBtn === 0 ? againHere(e) : null;
+      if (dragBtn === 0 && !again) { const mk = markerUnder(e); if (mk) pressMarker(mk); else place(e); }
     });
 
     c.addEventListener('pointermove', e => {
@@ -2489,7 +2532,7 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
         if (!(e.pointerId in ppos)) return;
         ppos[e.pointerId] = {x: e.clientX, y: e.clientY};
         if (torder.length === 1) {
-          if (!pressMk) place(e);
+          if (!pressMk && !(again && !moved)) place(e);
         } else if (torder.length >= 2) {
           const { dist, mx, my } = touchMid();
           const factor = dist / pinchDist0;
@@ -2502,7 +2545,7 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
         return;
       }
       if (dragBtn === 0) {
-        if (!pressMk) place(e);
+        if (!pressMk && !(again && !moved)) place(e);
       } else if (dragBtn === 1 || dragBtn === 2) {
         // Pan: move viewCentre in-plane opposite to drag direction
         if (!state.get('anat.file') || !dragLast) return;
@@ -2531,8 +2574,13 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
     c.addEventListener('pointerup', e => {
       if (e.pointerType === 'touch' && e.pointerId in ppos) {
         clearTimeout(holdTimer); downAt = null;
-        if (pressMk && !moved && torder.length === 1 && dragBtn === 0) markerMenu(e, true);
-        else if (!moved && torder.length === 1 && dragBtn === 0) regionClick(e);
+        const tap = !moved && torder.length === 1 && dragBtn === 0;
+        _touchPick = true;
+        try {
+          if (tap && again) openBalloonMenu(again);
+          else if (tap && pressMk) balloonHere(pressMk, e);
+          else if (tap) { regionClick(e); balloonHere(null, e); }
+        } finally { _touchPick = false; }
         pressMk = null;
         delete ppos[e.pointerId];
         torder.splice(torder.indexOf(e.pointerId), 1);
@@ -2541,9 +2589,9 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
         else if (torder.length >= 2) pinchDist0 = touchMid().dist; // dropped from 3+ back to 2 - restart pinch baseline
         return;
       }
-      if (dragBtn === 2 && downAt && !moved) menuAt(e);
-      else if (dragBtn === 0 && pressMk && !moved) markerMenu(e);
-      else if (dragBtn === 0 && downAt && !moved) regionClick(e);
+      if (dragBtn === 0 && !moved && again) openBalloonMenu(again);
+      else if (dragBtn === 0 && pressMk && !moved) balloonHere(pressMk, e);
+      else if (dragBtn === 0 && downAt && !moved) { regionClick(e); balloonHere(null, e); }
       pressMk = null;
       dragBtn = -1; dragLast = null; downAt = null;
     });
@@ -2555,10 +2603,8 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
       hoverMk = false;
     });
 
-    // (the browser's own menu: never — ours opens on the release, above)
+    // (the browser's own menu: never)
     c.addEventListener('contextmenu', e => e.preventDefault());
-    // a double-click: the menu, as a right-click (the first click moved the cursor here)
-    c.addEventListener('dblclick', e => { if (!ctxJustOpened() && !(tag === 'src' && paintActive())) menuAt(e); });
 
     c.addEventListener('wheel', e => {
       e.preventDefault();
@@ -3264,9 +3310,12 @@ function camDepth(p) { const e = _pickVP.multiplyMatrices(camera.projectionMatri
 // count. Returns { center: [x,y,z], count, r, ends } or null.
 const _vpO = new THREE.Vector3(), _vpD = new THREE.Vector3();
 let _vpBox = null, _vpMark = null;
-function pickVirtualProbe(clientX, clientY, wCut) {
+// opts.R (mm): another radius than the probe's, and the count is then of
+// the streamlines passing within R of the point (not the probe's own test)
+function pickVirtualProbe(clientX, clientY, wCut, opts = {}) {
   if (!gridIdx || !allStreamlines || !allPts) return null;
-  const rect = threeCanvas.getBoundingClientRect(), R = radius, R2 = R * R;
+  const own = opts.R == null, ends = own ? probeEndsOnly : !!opts.ends;
+  const rect = threeCanvas.getBoundingClientRect(), R = own ? radius : opts.R, R2 = R * R;
   const nx0 = ((clientX - rect.left) / rect.width) * 2 - 1, ny0 = -((clientY - rect.top) / rect.height) * 2 + 1;
   _vpO.copy(camera.position);
   _vpD.set(nx0, ny0, 0.5).unproject(camera).sub(_vpO).normalize();
@@ -3278,7 +3327,7 @@ function pickVirtualProbe(clientX, clientY, wCut) {
     const t = px * d[0] + py * d[1] + pz * d[2];
     if (t > 0 && px * px + py * py + pz * pz - t * t <= R2) { ss.push(t); if (t < tMin) tMin = t; }
   };
-  if (probeEndsOnly) {
+  if (ends) {
     for (const t of allStreamlines) {
       const n = t.length / 3; if (n < 1) continue;
       take(t[0], t[1], t[2]); if (n > 1) take(t[3 * n - 3], t[3 * n - 2], t[3 * n - 1]);
@@ -3321,9 +3370,26 @@ function pickVirtualProbe(clientX, clientY, wCut) {
     if (w1 > w0) tc = Math.min(tc, (wCut - w0) / (w1 - w0));
   }
   const c = [o[0] + tc * d[0], o[1] + tc * d[1], o[2] + tc * d[2]];
-  return { center: c, count: probeHitIds(c[0], c[1], c[2], false).length, r: R, ends: probeEndsOnly };
+  return { center: c, count: own ? probeHitIds(c[0], c[1], c[2], false).length : passNear(c, R, ends), r: R, ends };
 }
 const virtualProbeOn = () => probeOn && probeType === 'sphere' && !probeBypassed() && !!gridIdx;   // (the region probe: see the 3D menu's Streamlines row)
+// Another probe on (paint; the sphere at ALL): the menu counts the shown
+// streamlines near the point — paint: their ends within the brush (what it
+// paints), else passing within 1 mm — and never offers to switch off the
+// streamlines the probe works on.
+const probeCounts = () => probeOn && probeType !== 'region' && !virtualProbeOn() && !!gridIdx && !!allStreamlines;
+const nearMm = () => paintActive() ? brushMm() : 1;
+const nearEnds = () => paintActive();
+function passNear(c, R, ends = false) {
+  if (ends) {
+    const ids = [], R2 = R * R, d2 = (t, k) => (t[k] - c[0]) ** 2 + (t[k + 1] - c[1]) ** 2 + (t[k + 2] - c[2]) ** 2;
+    allStreamlines.forEach((t, i) => { const n = t.length / 3; if (n >= 1 && (d2(t, 0) <= R2 || d2(t, 3 * n - 3) <= R2)) ids.push(i); });
+    return visibleOnly(ids).length;
+  }
+  const ids = new Set();
+  for (const pi of gridIdx.queryRadius(c[0], c[1], c[2], R)) ids.add(streamlineLookup[pi]);
+  return visibleOnly([...ids]).length;
+}
 function collectHits(clientX, clientY) {
   const rect = threeCanvas.getBoundingClientRect();
   const brain = pickBrain(clientX, clientY);
@@ -3349,7 +3415,8 @@ function collectHits(clientX, clientY) {
   const h = {
     sx: clientX - rect.left, sy: clientY - rect.top,
     marker, brain, vprobe,
-    bundle: virtualProbeOn() ? null : pickBundleEnd(clientX, clientY, wCut),   // the probe replaces the bundle picker
+    bundle: virtualProbeOn() || probeCounts() ? null : pickBundleEnd(clientX, clientY, wCut),   // the probe replaces the bundle picker
+    near: probeCounts() ? (pickVirtualProbe(clientX, clientY, wCut, { R: nearMm(), ends: nearEnds() }) || { count: 0, r: nearMm(), ends: nearEnds() }) : null,
     region: pickRegions(clientX, clientY, Math.min(wRegions, wCut === Infinity ? Infinity : wCut + 1.5)),
   };
   // (nothing solid: the glass brain's rim, else the first region met)
@@ -3383,6 +3450,8 @@ function collectHits2D(planeKey, tag, ras, clientX, clientY, canvasXY = null) {
   h.marker = cvs && c ? markersAt2D(cvs, planeKey, tag, c[0], c[1]) : null;
   if (virtualProbeOn()) {
     h.vprobe = { center: ras.slice(), count: probeHitIds(ras[0], ras[1], ras[2], false).length, r: radius, ends: probeEndsOnly };
+  } else if (probeCounts()) {
+    h.near = { count: passNear(ras, nearMm(), nearEnds()), r: nearMm(), ends: nearEnds() };
   } else if (gridIdx && streamlineLookup && groups.length) {
     const R = Math.max(0.5, 6 * dpr * mpp), ids = new Set();   // (6 screen px, at least half a mm)
     for (const pi of gridIdx.queryRadius(ras[0], ras[1], ras[2], R)) ids.add(streamlineLookup[pi]);
@@ -3464,11 +3533,11 @@ function pickRegions(clientX, clientY, wMax = Infinity) {
 }
 // ── The menu ─────────────────────────────────────────────────
 // One menu at a time, for the 3D view and the sections alike: what is at
-// a place, one summary row per kind. Opened by a right-click (Control-
-// click on a Mac, a long press on touch; a double-click too), a click on
-// a marker (its details folded out) — in 3D on the line of sight, in
-// a section at the point (within the slab) — or by » in a status strip
-// (3D: the picked point; a section's badge: its cursor).
+// a place, one summary row per kind. Opened from the point balloon (its
+// (i) or name box, or a click on the same spot again; a marker: its
+// details folded out), by a long press on touch — in 3D on the line of
+// sight (LINE·OF·SIGHT MENU), in a section at the point within the slab
+// (WHAT·IS·HERE MENU) — or by » in a section's badge (its cursor).
 //   ▸ Streamlines:  3 bundles visible nearby      (3D: all their ends there light up)
 //                   (a section: the bundles passing within a few px)
 //     Volume:       ◩ T1w.nii.gz          (▸ only with several volumes)
@@ -3476,7 +3545,6 @@ function pickRegions(clientX, clientY, wMax = Infinity) {
 //   ▸ Parcellation: 5 regions in line of sight   (a section: ☑ ☀ the region there)
 //     Segmentation: ☑ ☀ the region there        (a section)
 //   ▸ Markers:      1 nearby
-//     Cursor:       ☐ frames ☐ axes        (3D)
 //   ▸ Coordinate:   x y z mm               (▸ copy, move the probe / cursor here)
 // — always in this order, a kind left out when there's none of it here
 // — each ▸ folding out its items in place (and an item's ▸ its settings),
@@ -3488,6 +3556,7 @@ function pickRegions(clientX, clientY, wMax = Infinity) {
 const ctxOpenMemory = new Set();
 function showCtxMenu(h, { pinned = false, at = null, unfold = [] } = {}) {
   ctxHintDone();   // (the hint: until the menu first shows)
+  hidePointBalloon(false);   // (the menu takes its place; its point stays marked)
   clearTimeout(_bundleTipTimer);
   if (markerCard) closeMarkerCard();
   ctxMenu = { hits: h, key: hitsKey(h), sx: h.sx, sy: h.sy, pinned, open: new Set(pinned ? ctxOpenMemory : []) };
@@ -3552,10 +3621,16 @@ function renderCtxMenu() {
   const el = bundleTipEl, h = ctxMenu.hits, open = ctxMenu.open, in2D = h.where === '2d';
   const scroll = el.scrollTop;
   el.innerHTML = '';
+  // the title bar: which menu (a section: what is at the point; 3D: what is along the line of sight), ×
+  const bar = document.createElement('div');
+  bar.className = 'ctx-title';
+  const ttl = document.createElement('span');
+  ttl.textContent = in2D ? 'What·is·here menu' : 'Line·of·sight menu';
   const close = document.createElement('button');
   close.className = 'ctx-x'; close.textContent = '×'; close.title = 'close (Esc)';
   close.addEventListener('click', e => { e.stopPropagation(); hideBundleTooltip(true); setMarkerHoverState(null); });
-  el.appendChild(close);
+  bar.append(ttl, close);
+  el.appendChild(bar);
   const toggle = (key, exclusivePrefix = null) => {
     const keep = !key.startsWith('m:');           // (a marker's place in the list means nothing elsewhere)
     if (open.has(key)) { open.delete(key); ctxOpenMemory.delete(key); if (!keep && markerCard) closeMarkerCard(); }
@@ -3622,6 +3697,11 @@ function renderCtxMenu() {
         d.append(makeSettingsButton('move probe here', () => { state.update({ 'src.cursor': vp.center.slice() }); hideBundleTooltip(true); }, 'the probe (left sections) to here — selects these streamlines'));
         return;
       }
+      if (probeOn) {   // another probe (paint; the sphere at ALL): what passes here — not its on/off
+        const nr = h.near || { count: 0, r: nearMm(), ends: nearEnds() };
+        row(null, [tag('Streamlines:'), count(nr.count.toLocaleString(), nr.ends ? 'end here' : 'pass here'), text('≤ ' + (+nr.r.toPrecision(2)) + ' mm', 'ctx-text ctx-dim')]);
+        return;
+      }
       if (!isBundle && groups.length === 1) { // one tractogram, probe off: as the volume — on/off, focused/dimmed, its name
         const g = groups[0];
         const cb = document.createElement('input');
@@ -3632,8 +3712,12 @@ function renderCtxMenu() {
         const fb = makeFocusButton(!!g.focus, () => toggleFocus(g), g.focus ? 'focused (drawn solid) — click: dim' : 'dimmed — click: focus (draw solid)');
         if (!g.visible) fb.classList.add('grey');
         const name = trckParents[0] ? trckParents[0].name : g.name;
-        row(null, [tag('Streamlines:'), cb, fb, Object.assign(text(name, 'ctx-text ctx-fname'), { title: name })]);
-        if (in2D && h.bundle) row(null, [tag(''), count(h.bundle.n.toLocaleString(), 'pass here'), text('≤ ' + (+h.bundle.R.toPrecision(2)) + ' mm', 'ctx-text ctx-dim')]);
+        const controls = [cb, fb, Object.assign(text(name, 'ctx-text ctx-fname'), { title: name })];
+        // a section: how many pass here, the tractogram (on/off …) folded out under it — as for several bundles
+        if (in2D && h.bundle) {
+          row('single', [tag('Streamlines:'), count(h.bundle.n.toLocaleString(), 'pass here'), text('≤ ' + (+h.bundle.R.toPrecision(2)) + ' mm', 'ctx-text ctx-dim')]);
+          if (open.has('single')) row(null, controls, { level: 1 });
+        } else row(null, [tag('Streamlines:'), ...controls]);
         return;
       }
       const near = h.bundle ? (h.bundle.near || [h.bundle.gi]).filter(gi => groups[gi]) : [];
@@ -3761,7 +3845,8 @@ function renderCtxMenu() {
     if (!(in2D && h.tag === 'tgt')) d.append(makeSettingsButton('move cursor here', () => state.update({ 'tgt.cursor': c.ras.slice() }), 'the cursor (right sections) to this point'));
     else d.append(makeSettingsButton('move cursor here', () => { state.update({ 'tgt.cursor': c.ras.slice() }); hideBundleTooltip(true); }, 'the cursor of these sections to this point'));
   };
-  for (const k of ['bundle', 'volume', 'region', 'seg', 'marker', 'frame', 'coord']) sections[k]();
+  // (the coordinate first; the cursor's frames and axes: the 3D view's cursor button)
+  for (const k of ['coord', 'bundle', 'volume', 'region', 'seg', 'marker']) sections[k]();
   el.scrollTop = scroll;
   if (el.style.display !== 'none') fitCtxMenu();
 }
@@ -3911,7 +3996,7 @@ threeCanvas.addEventListener('mousemove', e => {
   if (ctxMenu && !ctxMenu.pinned && Math.hypot(e.offsetX - ctxMenu.sx, e.offsetY - ctxMenu.sy) > 16) {
     clearTimeout(_bundleTipTimer); _bundleTipTimer = setTimeout(hideBundleTooltip, 500);
   }
-  // (the menu opens on a right-click only — see menuAt3D; the hint below says so)
+  // (the menu opens from the point balloon — see clickAt; the hint below says so)
 });
 threeCanvas.addEventListener('mouseleave', () => {
   if (recentTouch()) return;
@@ -4051,20 +4136,15 @@ const disposeTree = o => o.traverse(x => { if (x.geometry) x.geometry.dispose();
 
 // ── The point mark ────────────────────────────────────────────────────────
 // A small grey cross (the ghost probe's grey) at the menu's point — while
-// a menu is open (3D or a section) — or at the last click in 3D, for half
-// a second after it and while the mouse is on the 3D strip that shows it. Short lines along the section
-// normals, on top of everything (most points are on a surface).
+// a menu is open (3D or a section) — or at the point balloon's point in 3D,
+// while it is shown. Short lines along the section normals, on top of
+// everything (most points are on a surface).
 const PICK_MARK = { color: 0xa8aeb6, px: 1.25, outlinePx: 3.5 };
-let _pickMark = null, _markMenuAt = null, _markHoverAt = null, _markFlashAt = null, _markFlashTimer = 0;
-// A click in 3D: the mark at the picked point for a moment.
-function flashPickMark(p) {
-  clearTimeout(_markFlashTimer);
-  _markFlashAt = p.slice(); updatePickMark();
-  _markFlashTimer = setTimeout(() => { _markFlashAt = null; updatePickMark(); }, 500);
-}
+let _pickMark = null, _markMenuAt = null;
+let _markBalloonAt = null;   // (the point balloon's point, 3D: marked while it is shown)
 function updatePickMark() {
   if (_pickMark) { scene.remove(_pickMark); disposeTree(_pickMark); _pickMark = null; }
-  const c = _markHoverAt || _markMenuAt || _markFlashAt;
+  const c = _markMenuAt || _markBalloonAt;
   if (c) {
     const L = Math.max(3, 0.05 * (sceneRadius || 60));
     const dirs = vr && vr._rot_dirs ? [0, 1, 2].map(i => vr._rot_dirs[i]) : [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
@@ -6490,7 +6570,6 @@ function positionLabelBadge(tag) {
 // The badge: the cursor's coordinate, » the menu for what is there (the
 // region, the value, markers, streamlines — see collectHits2D).
 function updateLabelHud(tag) {
-  updatePickStrip();   // (the 3D view's strip: shown with data)
   const el = document.getElementById('label-badge-'+tag);
   if (!el) return;
   if (!state.get('anat.file')) { el.style.display = 'none'; return; }
@@ -8459,7 +8538,7 @@ function clearAll() {
   setDataTitle(null);
   loadedZipNames.clear();
   photos = [];
-  pick3D = null; updatePickStrip(); if (ctxMenu) hideBundleTooltip(true);
+  pick3D = null; hidePointBalloon(); if (ctxMenu) hideBundleTooltip(true);
   setSurfacePhoto(null);
   clearVolumes();
   luts = [];
@@ -8485,11 +8564,13 @@ function setDataTitle(name) { _dataTitle = name || null; document.title = name ?
 
 // ── Packages that belong together ──
 // A zip dropped while another is loaded: the same zip name — a new version
-// of it — replaces everything; a zip sharing any volume with what is
-// loaded (same file name, same size: from the zip, nothing read) — e.g. a
-// second package of the same pipeline with its own copy of the anatomy —
-// asks Add / Replace; Add loads only what is new (files already loaded,
-// by name and size, are left out). Anything else replaces everything.
+// of it — replaces everything; a package in the same space as a package
+// still loaded ("space" in its datapackage.json, a resource or a graph
+// file of it; the ICBM 2009 a/b/c versions count as one) — e.g. a second
+// package of the same pipeline — asks Add / Replace; Add loads only what
+// is new (files already loaded, by name and size, are left out). Anything
+// else — another space, or no space named on either side — replaces
+// everything, without asking.
 const loadedZipNames = new Set();   // (lower case; reset by clearAll)
 const fileKey = f => String(f.name || '').split('/').pop().toLowerCase() + '|' + f.size;
 function loadedFileKeys() {
@@ -8519,12 +8600,14 @@ async function decideDropMode(r, rawFiles) {
   if (volEntries.length && (isZip || entries.length > 1)) {
     // (see loadedZipNames)
     if (isZip && loadedZipNames.has(rawFiles[0].name.toLowerCase())) return { ...out, replaceAll: true };
-    const keys = loadedFileKeys(), shared = volEntries.filter(e => keys.has(fileKey(e.file)));
-    if (!shared.length) return { ...out, replaceAll: true };
+    const mine = await dropSpaces(r);
+    let match = null;
+    for (const k of [...knownSpaces].sort((a, b) => b.files.size - a.files.size)) if (packageLoaded(k)) for (const sp of mine) if (!match && ['same', 'near'].includes(compareSpaces(sp, k.space))) match = { sp, k };
+    if (!match) return { ...out, replaceAll: true };
     const choice = await askChoice({
       title: 'LOAD PACKAGE',
       lines: [dropName(rawFiles),
-              'It has ' + (shared.length === 1 ? shared[0].file.name.split('/').pop() : shared.length + ' volumes') + ' in common with what is loaded.',
+              'It is in ' + match.sp + ', as "' + match.k.title + '", which is loaded.',
               'Add what is new to it, or replace everything?'],
       choices: [{ id: 'add', label: 'Add' }, { id: 'replace', label: 'Replace' }], defaultId: 'add',
     });
@@ -8551,7 +8634,14 @@ async function decideDropMode(r, rawFiles) {
   return out;
 }
 
-async function dispatchOpenedFiles(rawFiles){
+// A drop: its files (File objects) are known as one drop until it is done
+// (see the space check, rememberPackage).
+async function dispatchOpenedFiles(rawFiles) {
+  _dropping++;
+  try { return await dispatchOpenedFiles1(rawFiles); }
+  finally { _dropping--; scheduleSpaceCheck(); }
+}
+async function dispatchOpenedFiles1(rawFiles){
   let r;
   try {
     r = await MultiFileOpener.open(rawFiles);
@@ -8571,6 +8661,7 @@ async function dispatchOpenedFiles(rawFiles){
   }
   // a label volume's region surfaces (.glb, tools/atlas_meshes.py): not a volume
   for (const e of r.entries || []) if (e.kind === 'anat' && e.file && /\.glb$/i.test(e.file.name || '')) e.kind = 'meshes';
+  beginDrop(r);
   const fresh = !volumes.length && !trckParents.length && !markerSets.length;   // (nothing loaded: as a replace)
   const mode = await decideDropMode(r, rawFiles);
   if (!mode) return false; // cancelled
@@ -8588,7 +8679,7 @@ async function dispatchOpenedFiles(rawFiles){
   const loadedVolOf = f => volumes.find(v => v.file && fileKey(v.file) === fileKey(f)) || null;
   if (mode.join) {
     if (r.children) r.children = r.children.filter(c => !isDup(c.file));
-    if (r.markers) r.markers = r.markers.filter(m => !isDup(m.file));
+    if (r.markers) { r.skippedMarkers = r.markers.filter(m => isDup(m.file)); r.markers = r.markers.filter(m => !isDup(m.file)); }
     if (r.bundle) {
       const keep = r.bundle.entries.filter(e => !isDup(e.file));
       r.bundle = keep.length ? { ...r.bundle, entries: keep } : null;
@@ -8609,7 +8700,7 @@ async function dispatchOpenedFiles(rawFiles){
     did = true;
     if (!r.bundle && !r.tract) await matchDqzChildren();
   }
-  { const [mlist, mopts] = await manifestMarkerOrder(r.markers || [], r.entries || []);
+  { const [mlist, mopts] = await manifestMarkerOrder(r.markers || [], r.entries || [], r.skippedMarkers || []);
     if (mlist.length || mopts.missing.length) { addMarkerFiles(mlist, mopts); did = did || mlist.length > 0; } }
   if (r.bundle)      { state.update({ 'trck.file': { __bundle: true, ...r.bundle, mode: mode.trckMode } }); did = true; }
   else if (r.tract)  {
@@ -9845,13 +9936,64 @@ function rememberPackage(obj, own = null) {
     files.add(path);
     if (res || pkg) fileMeta.set(path, { res, pkg });
   }
-  const loaded = loadedFileNames(), clash = [];
-  for (const sp of spaces) for (const k of knownSpaces)
-    if (k.title !== title && [...k.files].some(f => loaded.has(f)) && compareSpaces(sp, k.space) === 'different' && !clash.some(c => c.space === k.space)) clash.push(k);
   for (let i = knownSpaces.length - 1; i >= 0; i--) if (knownSpaces[i].title === title) knownSpaces.splice(i, 1);
-  for (const sp of spaces) knownSpaces.push({ title, space: sp, files });
-  if (clash.length) alert('"' + title + '" is in ' + [...spaces].join(', ') + ', but ' + clash.map(c => '"' + c.title + '" is in ' + c.space).join(' and ')
-    + '. Positions in different spaces don\'t line up unless one is transformed to the other.');
+  for (const sp of spaces) knownSpaces.push({ title, space: sp, files, drop: _dropSerial });
+  // checked once the drop is done (its markers may be read before its
+  // anatomy replaces what was loaded)
+  if (spaces.size) { _spaceChecks.push({ title, spaces, drop: _dropSerial }); scheduleSpaceCheck(); }
+}
+// The spaces a drop names: its datapackage.json (the package, its
+// resources) and its graph files. (Read before anything is loaded.)
+async function dropSpaces(r) {
+  const out = new Set();
+  const take = o => {
+    if (!o || typeof o !== 'object') return;
+    const a = attributionOf(o); if (a && a.space) out.add(a.space);
+    for (const res of Array.isArray(o.resources) ? o.resources : []) { const b = attributionOf(res); if (b && b.space) out.add(b.space); }
+  };
+  for (const e of r.entries || []) if (e.kind === 'manifest' && /^datapackage\.json$/i.test(e.file.name.split('/').pop())) {
+    try { take(JSON.parse(await e.file.text())); } catch (_) {}
+  }
+  for (const m of r.markers || []) take(m.json);
+  return out;
+}
+// A package remembered from an earlier drop with files of it still loaded.
+function packageLoaded(k) {
+  const ws = _dropFiles.get(k.drop);
+  if (!ws) return false;
+  const loadedFiles = [...trckParents.map(p => p.file), ...volumes.map(v => v.file), ...markerSets.map(r => r.file)];
+  return loadedFiles.some(f => f && ws.has(f) && k.files.has(pathOf(f)));
+}
+// THE SPACE CHECK: a package read in a drop, against the packages of
+// EARLIER drops whose files are still loaded (the same File objects — not
+// just the same path: two packages may well both have "anat/T1w.nii.gz").
+// Run after the drop, and after its markers, which are read on their own.
+let _dropping = 0, _dropSerial = 0, _spaceTimer = 0;
+const _spaceChecks = [];
+const _dropFiles = new Map();   // drop serial → WeakSet of its File objects
+function beginDrop(r) {
+  const ws = new WeakSet();
+  const add = f => { if (f && typeof f === 'object') ws.add(f); };
+  for (const list of [r.entries, r.markers, r.children, r.bundle && r.bundle.entries]) for (const e of list || []) add(e && e.file);
+  add(r.tract);
+  _dropFiles.set(++_dropSerial, ws);
+}
+function scheduleSpaceCheck() {
+  clearTimeout(_spaceTimer);
+  _spaceTimer = setTimeout(() => { if (!_dropping) runSpaceChecks(); }, 400);
+}
+function runSpaceChecks() {
+  if (!_spaceChecks.length) return;
+  const checks = _spaceChecks.splice(0);
+  const stillLoaded = packageLoaded;
+  const lines = [];
+  for (const c of checks) {
+    const clash = [];
+    for (const sp of c.spaces) for (const k of [...knownSpaces].sort((a, b) => b.files.size - a.files.size))   // (a package before its own graph files)
+      if (k.drop !== c.drop && k.title !== c.title && compareSpaces(sp, k.space) === 'different' && !clash.some(x => x.space === k.space) && stillLoaded(k)) clash.push(k);
+    if (clash.length) lines.push('"' + c.title + '" is in ' + [...c.spaces].join(', ') + ', but ' + clash.map(k => '"' + k.title + '" is in ' + k.space).join(' and ') + '.');
+  }
+  if (lines.length) alert([...new Set(lines)].join('\n') + '\nPositions in different spaces don\'t line up unless one is transformed to the other.');
 }
 // text lines and links for one item's attribution (its own, then its package's)
 function attributionText({ res, pkg } = {}) {
@@ -10826,6 +10968,7 @@ function registerTrckItem() {
       const k = groups.indexOf(g);
       if (visible) hiddenBundleIndices.delete(k); else hiddenBundleIndices.add(k);
       resetProbeSelection();   // (the selection is of what was shown: all shown again)
+      if (!visible && probeOn && groups.every(x => !x.visible)) setProbeOn(false);   // (nothing left to probe)
       if (visible && g.source.pending) readPendingSource(g.source);
       scheduleUpdateProbe(); // batched: "all"/"none" switch every group at once — one rebuild, not N
     };
@@ -12216,13 +12359,18 @@ function markerColormap(id = 'viridis') {
 // datapackage.json itself first (its own tables), then the listed files,
 // then any others. A listed file that isn't in the drop is reported. A
 // manifest that can't be read is reported later, with its volumes.
-async function manifestMarkerOrder(list, entries) {
+// skipped: marker files of the drop left out as loaded already (Add) — not missing
+async function manifestMarkerOrder(list, entries, skipped = []) {
   const e = entries.find(x => x.kind === 'manifest' && /^datapackage\.json$/i.test(x.file.name.split('/').pop()));
   let listed = [];
   if (e) { try { listed = parseManifest(JSON.parse(await e.file.text())).markers || []; } catch (_) {} }
   // (a listed file: by its path from datapackage.json, else by its name)
   const hints = new Map(), missing = [];
-  listed.forEach((m, i) => { const f = findFile(list.map(x => x.file), m.file, e && e.file); if (f) hints.set(f, { ...m, order: i }); else missing.push(m.file); });
+  listed.forEach((m, i) => {
+    const f = findFile(list.map(x => x.file), m.file, e && e.file);
+    if (f) hints.set(f, { ...m, order: i });
+    else if (!findFile(skipped.map(x => x.file), m.file, e && e.file)) missing.push(m.file);
+  });
   const rank = m => /^datapackage\.json$/i.test(m.file.name) ? -1 : (hints.get(m.file)?.order ?? 1e9);
   const sorted = [...list].sort((a, b) => rank(a) - rank(b));
   return [sorted, { hints: new Map(sorted.map(m => [m, hints.get(m.file)]).filter(([, h]) => h)), missing }];
@@ -12838,7 +12986,9 @@ let _holdTimer = 0, _held = false;
 const LONG_PRESS_MS = 550;
 threeCanvas.addEventListener('pointerdown', e => {
   // (Control-click: a Mac's right-click)
-  _downAt = { x: e.clientX, y: e.clientY, menu: e.button === 2 || (e.button === 0 && e.ctrlKey) };
+  _downAt = { x: e.clientX, y: e.clientY, menu: e.button === 2 || (e.button === 0 && e.ctrlKey) };   // (a right-click — Control-click on a Mac: nothing)
+  // on the spot of the point balloon's click: the click opens its menu
+  _downAt.again = (e.button === 0 || e.pointerType === 'touch') && !_click3DClaim ? balloonSameSpot('3d', e.clientX, e.clientY, e.pointerType === 'touch') : null;
   if (e.pointerType === 'touch') {
     _lastTouchAt = performance.now();
     if (!_touches.size) _multiTouch = false;
@@ -12856,14 +13006,7 @@ threeCanvas.addEventListener('pointerdown', e => {
 threeCanvas.addEventListener('pointermove', e => {
   if (e.pointerType === 'touch' && _downAt && Math.hypot(e.clientX - _downAt.x, e.clientY - _downAt.y) > 10) clearTimeout(_holdTimer);
 });
-threeCanvas.addEventListener('contextmenu', e => e.preventDefault());   // (ours opens on the release)
-// A double-click: the menu, as a right-click (unless the second click
-// opened one already: a marker's).
-const ctxJustOpened = () => ctxMenu && performance.now() - (ctxMenu.openedAt || 0) < 400;
-threeCanvas.addEventListener('dblclick', e => {
-  if (_click3DClaim || ctxJustOpened()) return;   // (a tool takes the clicks: landmarks)
-  menuAt3D(e.clientX, e.clientY);
-});
+threeCanvas.addEventListener('contextmenu', e => e.preventDefault());   // (the browser's own menu: never)
 const _endTouch = e => { if (e.pointerType === 'touch') { _touches.delete(e.pointerId); _lastTouchAt = performance.now(); clearTimeout(_holdTimer); } };
 threeCanvas.addEventListener('pointercancel', e => { _endTouch(e); _downAt = null; });
 threeCanvas.addEventListener('pointerup', e => {
@@ -12872,27 +13015,28 @@ threeCanvas.addEventListener('pointerup', e => {
     _endTouch(e);
     if (_held) { _held = false; return; }   // (the long press: its menu is open)
     if (_multiTouch || !d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+    if (d.again) { openBalloonMenu(d.again); return; }   // (tapped again: the menu)
     handleTap(e.clientX, e.clientY);
     return;
   }
   if (!d || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 4) return;
-  if (d.menu) menuAt3D(e.clientX, e.clientY);
+  if (d.menu) return;
+  if (e.button === 0 && d.again) openBalloonMenu(d.again);   // (clicked again: the menu)
   else if (e.button === 0) clickAt(e.clientX, e.clientY);
 });
 
 // ── Clicks and taps on the 3D view ───────────────────────
 // A click (or a tap) picks a point: the first solid thing on the line of
-// sight (the anatomy in SOLID mode, a solid region, a marker), its
-// coordinate in the strip at the view's bottom, » there the menu for it.
+// sight (the anatomy in SOLID mode, a solid region, a marker), marked, with
+// the point balloon — its (i), or a click on the same spot, opens the
+// line-of-sight menu for what is there (a long press on touch: at once).
 // It doesn't move the cursor (most clicks are on the surface: one of the
-// three sections would show nothing). A right-click — Control-click on a
-// Mac, a long press on touch — opens the menu for what is there, on empty
-// space too (its switches: volume, parcellation, markers, frames); it
-// closes with ×, Esc, or a click / tap in a view. Dragging orbits (right:
-// pans), pinching zooms; on touch the menu opens above the finger, and
-// pick radii are larger (pickPx).
+// three sections would show nothing). The menu closes with ×, Esc, or a
+// click / tap in a view. Dragging orbits (right: pans), pinching zooms; on
+// touch the menu opens above the finger, and pick radii are larger
+// (pickPx). A right-click alone does nothing.
 // Until the first menu, a hint follows the mouse in the 3D view.
-threeCanvas.dataset.tip = 'click: pick a point · right-click: what is here';
+threeCanvas.dataset.tip = 'click: pick a point · (i), or click it again: what is here';
 function ctxHintDone() { if (threeCanvas.dataset.tip) { delete threeCanvas.dataset.tip; hideTip(); } }
 // (shown again after a drag — rotating the view isn't the click it waits for)
 threeCanvas.addEventListener('mousemove', e => {
@@ -12902,14 +13046,18 @@ threeCanvas.addEventListener('mousemove', e => {
   if (_tipOwner !== threeCanvas) { _tipOwner = threeCanvas; tipEl.textContent = hint; tipEl.style.display = 'block'; }
   placeTipAt(e);
 });
-var pick3D = null;   // (var: see pickStripEl) the point last clicked in 3D: { h (what was there), ras, what }
-// A click on a marker: the menu, its marker folded out (as hovering
-// suggests). Elsewhere: the point, for the strip (empty space keeps the last one).
+var pick3D = null;   // the point last clicked in 3D: { h (what was there), ras, what }
+// A click: the point picked there, marked, with the point balloon — its
+// (i), or a second click on the same spot, opens the menu (a marker:
+// folded out). Empty space: the balloon goes.
 function clickAt(clientX, clientY) {
   if (_click3DClaim) { _click3DClaim(clientX, clientY); return; }   // (a tool takes the clicks: landmarks)
   const h = collectHits(clientX, clientY);
-  if (h.coord) { pick3D = { h, ras: h.coord.ras.slice(), what: h.coord.what }; updatePickStrip(); flashPickMark(pick3D.ras); }
-  if (h.marker) { if (ctxMenu) hideBundleTooltip(true); showCtxMenu(h, { pinned: true, unfold: ['markers', 'm:0'] }); }
+  if (h.coord) {
+    pick3D = { h, ras: h.coord.ras.slice(), what: h.coord.what };
+    showPointBalloon({ where: '3d', ras: pick3D.ras, hits: h, what: h.coord.what, unfold: h.marker ? ['markers', 'm:0'] : [], click: { x: clientX, y: clientY },
+                       label: h.marker && h.coord.what === 'marker' ? markerBalloonName(h.marker) : null });
+  } else hidePointBalloon();
 }
 function menuAt3D(clientX, clientY) {
   if (ctxMenu) hideBundleTooltip(true);
@@ -12928,37 +13076,141 @@ function clientOf(p) {
   if (!(v.z > -1 && v.z < 1) || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) return null;
   return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
 }
-// The 3D view's strip: "last click: x, y, z mm", » its menu — next to
-// the point (marked while the mouse is on the strip), else below the strip.
-// (var: updateLabelHud may run before this is set up)
-var pickStripEl = document.createElement('div');
-pickStripEl.className = 'label-badge pick-strip';
-pickStripEl.innerHTML = '<span class="label-badge-coord"></span><button class="label-badge-more" title="more…: what is at the last click">»</button>';
-document.getElementById('middle-hud').appendChild(pickStripEl);   // (in the 3D view: #middle stacks above the page's fixed badges)
-pickStripEl.addEventListener('pointerenter', () => { if (pick3D) { _markHoverAt = pick3D.ras; updatePickMark(); } });
-pickStripEl.addEventListener('pointerleave', () => { if (_markHoverAt) { _markHoverAt = null; updatePickMark(); } });
-pickStripEl.querySelector('.label-badge-more').addEventListener('click', e => {
-  e.stopPropagation();
-  if (!pick3D) return;
-  if (ctxMenu && ctxMenu.hits === pick3D.h) { hideBundleTooltip(true); return; }
-  if (ctxMenu) hideBundleTooltip(true);
-  const at = clientOf(pick3D.ras);
-  if (at) { showCtxMenu(pick3D.h, { pinned: true, at }); return; }
-  const r = e.currentTarget.getBoundingClientRect();   // (the point out of sight: below the strip, right-aligned)
-  showCtxMenu(pick3D.h, { pinned: true, at: { x: r.right, y: r.bottom - 8 } });
-});
-function updatePickStrip() {
-  if (!pickStripEl) return;
-  if (!state.get('anat.file') && !groups.length && !markerSets.length) { pickStripEl.style.display = 'none'; return; }
-  const p = pick3D;
-  pickStripEl.querySelector('.label-badge-coord').textContent = p
-    ? 'last click: ' + p.ras.map(v => v.toFixed(1)).join(', ') + ' mm' : 'last click: —';
-  pickStripEl.title = p ? 'picked on the ' + p.what : 'click a point in the 3D view';
-  pickStripEl.querySelector('.label-badge-more').disabled = !p;
-  pickStripEl.style.display = 'flex';
-  placePickStrip();
+
+// ── The point balloon ─────────────
+// A click that picks a point — in 3D on what is there, in a section the
+// cursor placed there (or a marker) — shows a small round (i) next to it,
+// with a tail to the point (a marker: its name in a rounded box instead).
+// Pressing it — or a click on the same spot — opens the menu for what is
+// there. In 3D the point keeps its mark (the grey cross) while the
+// balloon or its menu is shown. The balloon goes when its view
+// changes (3D: turned, panned, zoomed; a section: scrolled, panned,
+// zoomed, or its cursor moved), with Esc, a click on empty space (3D),
+// or a menu opening; another click moves it there. Not with a tool that
+// takes the click (paint, landmarks, the region probe).
+const balloonEl = document.createElement('div');
+balloonEl.className = 'point-balloon';
+// (the "i": the app's info icon, js/loaded-data.js makeInfoButton, larger)
+balloonEl.innerHTML = '<svg class="pb-shape"><path class="pb-under"/><path class="pb-over"/></svg>'
+  + '<button class="pb-i"><svg viewBox="4.7 0 7.8 16" width="9" height="17" aria-hidden="true"><circle cx="10.1" cy="2.6" r="2"/>'
+  + '<path d="M5.3 6.4L10.6 5.9L8.3 12.6C8.1 13.2 8.6 13.3 9.7 12.3L10.4 13C8.7 14.9 7.3 15.5 6.2 15.3C5.2 15.1 5 14.3 5.4 13.1L7.1 8.1C7.3 7.5 6.9 7.3 5.2 7.4Z"/></svg>'
+  + '<span class="pb-label"></span></button>';
+balloonEl.querySelector('.pb-i').addEventListener('pointerenter', () => balloonEl.classList.add('hover'));
+balloonEl.querySelector('.pb-i').addEventListener('pointerleave', () => balloonEl.classList.remove('hover'));
+document.body.appendChild(balloonEl);
+// radius; the circle's centre from the point; the tail stops this far from
+// the point (outside the cursor's ring, 9 px); a second click this close to
+// the first opens the menu (mouse; touch: _TOUCH) — all CSS px
+const BALLOON_R = 12, BALLOON_DX = 25, BALLOON_DY = 29, BALLOON_GAP = 13, BALLOON_SAME = 4, BALLOON_SAME_TOUCH = 12;
+var _balloon = null, _balloonRaf = 0;   // (var: clearAll may hide it before this line has run)
+// b: { where: '3d', ras, hits, what, unfold } or { where: '2d', ras, plane, tag, marker }
+function showPointBalloon(b) {
+  _balloon = b;
+  const at = balloonPoint(b);
+  if (!at) { hidePointBalloon(); return; }
+  b.x = at.x; b.y = at.y; b.view = balloonView(b);
+  const r = balloonViewRect(b);
+  let dx = BALLOON_DX, dy = -BALLOON_DY;
+  if (at.x + dx + BALLOON_R > r.right - 4) dx = -dx;
+  if (at.y + dy - BALLOON_R < r.top + 4) dy = -dy;
+  // a marker: its name in a rounded box (instead of the "i"), reaching away from the point
+  const btn = balloonEl.querySelector('.pb-i');
+  balloonEl.classList.toggle('pb-named', !!b.label);
+  balloonEl.querySelector('.pb-label').textContent = b.label || '';
+  btn.style.width = '';
+  balloonEl.style.display = 'block';   // (to measure the box)
+  const W = b.label ? Math.max(2 * BALLOON_R, btn.offsetWidth) : 2 * BALLOON_R, HW = W / 2;
+  if (b.label && dx > 0 && at.x + dx - BALLOON_R + W > r.right - 4) dx = -dx;
+  const cx = at.x + dx + Math.sign(dx) * (HW - BALLOON_R), cy = at.y + dy;
+  btn.style.left = (cx - HW) + 'px'; btn.style.top = (cy - BALLOON_R) + 'px';
+  btn.style.width = W + 'px';
+  btn.dataset.tip = 'Open the ' + (b.where === '3d' ? 'line-of-sight' : 'what-is-here') + ' menu\nfor '
+    + (b.label ? 'marker ' + b.label + ' at ' : '') + 'point ' + b.ras.map(v => v.toFixed(1)).join(', ');
+  // the outline: the circle, and the tail toward the point, ending BALLOON_GAP short of it
+  const L = Math.hypot(dx, dy), ux = -dx / L, uy = -dy / L;              // circle → point
+  const tx = at.x - ux * BALLOON_GAP, ty = at.y - uy * BALLOON_GAP;        // the tail's tip
+  const a = Math.atan2(uy, ux), h = 0.42;                                  // the tail's half width on the circle (rad)
+  const p1 = [cx + BALLOON_R * Math.cos(a - h), cy + BALLOON_R * Math.sin(a - h)];
+  const p2 = [cx + BALLOON_R * Math.cos(a + h), cy + BALLOON_R * Math.sin(a + h)];
+  let d = `M${p2[0]},${p2[1]} L${tx},${ty} L${p1[0]},${p1[1]} A${BALLOON_R},${BALLOON_R} 0 1 0 ${p2[0]},${p2[1]} Z`;
+  if (b.label) {   // the box (round ends) and the tail: from the box's near end, as from the circle
+    const R = BALLOON_R, ex = cx - Math.sign(dx) * (HW - R);              // the near end's centre (where the circle would be)
+    const q1 = [ex + R * Math.cos(a - h), cy + R * Math.sin(a - h)], q2 = [ex + R * Math.cos(a + h), cy + R * Math.sin(a + h)];
+    const xl = cx - HW + R, xr = cx + HW - R;
+    d = `M${xl},${cy - R} L${xr},${cy - R} A${R},${R} 0 0 1 ${xr},${cy + R} L${xl},${cy + R} A${R},${R} 0 0 1 ${xl},${cy - R} Z`
+      + ` M${q2[0]},${q2[1]} L${tx},${ty} L${q1[0]},${q1[1]}`;
+  }
+  for (const el of balloonEl.querySelectorAll('.pb-shape path')) el.setAttribute('d', d);
+  balloonEl.style.display = 'block';
+  _markBalloonAt = b.where === '3d' ? b.ras.slice() : null;
+  updatePickMark();
+  if (!_balloonRaf) _balloonRaf = requestAnimationFrame(balloonWatch);
 }
-function placePickStrip() {}   // (placed by CSS, at the 3D view's top right)
+// a marker's name in the balloon (+ how many more are there)
+function markerBalloonName(m) {
+  const id = m.rec.set.markers.ids[m.index], n = m.all ? m.all.length : 1;
+  return String(id) + (n > 1 ? '  +' + (n - 1) : '');
+}
+// keepMark: false when a menu takes over (it marks the point itself)
+function hidePointBalloon(keepMark = true) {
+  if (!_balloon) return;
+  _balloon = null;
+  balloonEl.style.display = 'none';
+  if (_markBalloonAt) { _markBalloonAt = null; if (keepMark) updatePickMark(); }
+}
+// the point on the screen (client px), or null (out of sight)
+function balloonPoint(b) {
+  if (b.where === '3d') return clientOf(b.ras);
+  const cvs = (b.tag === 'src' ? canvasA : canvasB)[b.plane];
+  const px = cvs && vr.rasToCanvas(b.plane, ...b.ras, b.tag);
+  if (!px) return null;
+  const r = cvs.getBoundingClientRect();
+  const x = r.left + px[0] * r.width / cvs.width, y = r.top + px[1] * r.height / cvs.height;
+  return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom ? { x, y } : null;
+}
+function balloonViewRect(b) {
+  return (b.where === '3d' ? threeCanvas : (b.tag === 'src' ? canvasA : canvasB)[b.plane]).getBoundingClientRect();
+}
+// what the view is now: the balloon goes when this changes
+function balloonView(b) {
+  const r = balloonViewRect(b);
+  const v = [r.left, r.top, r.width, r.height];
+  if (b.where === '3d') { camera.updateMatrixWorld(); v.push(...camera.matrixWorld.elements, ...camera.projectionMatrix.elements); }
+  else { const at = balloonPoint(b); v.push(at ? at.x : NaN, at ? at.y : NaN, ...(state.get(b.tag + '.cursor') || [])); }
+  return v;
+}
+function balloonWatch() {
+  _balloonRaf = 0;
+  const b = _balloon;
+  if (!b) return;
+  const now = balloonView(b), was = b.view;
+  let moved = now.length !== was.length;
+  for (let i = 0; !moved && i < now.length; i++) if (!(Math.abs(now[i] - was[i]) <= 1e-4 * (1 + Math.abs(was[i])))) moved = true;
+  if (b.where === '2d' && !moved) { const c = state.get(b.tag + '.cursor'); if (!c || c.some((v, i) => Math.abs(v - b.ras[i]) > 1e-6)) moved = true; }
+  if (moved) { hidePointBalloon(); return; }
+  _balloonRaf = requestAnimationFrame(balloonWatch);
+}
+balloonEl.querySelector('.pb-i').addEventListener('click', e => { e.stopPropagation(); openBalloonMenu(); });
+// a press where the balloon's click was (client px): the balloon (its
+// menu opens if the press ends as a click), else null
+function balloonSameSpot(where, clientX, clientY, touch, extra = () => true) {
+  const b = _balloon;
+  return b && b.where === where && b.click && extra(b)
+    && Math.hypot(clientX - b.click.x, clientY - b.click.y) <= (touch ? BALLOON_SAME_TOUCH : BALLOON_SAME) ? b : null;
+}
+// (b: a balloon taken at the press — the press itself may have moved the
+// view a hair and so removed it)
+function openBalloonMenu(b = _balloon) {
+  if (!b) return;
+  balloonEl.classList.remove('hover');
+  if (ctxMenu) hideBundleTooltip(true);
+  if (b.where === '3d') { showCtxMenu(b.hits, { pinned: true, at: { x: b.x, y: b.y }, unfold: b.unfold || [] }); return; }
+  const cvs = (b.tag === 'src' ? canvasA : canvasB)[b.plane];
+  const r = cvs.getBoundingClientRect();
+  const cxy = [(b.x - r.left) * cvs.width / r.width, (b.y - r.top) * cvs.height / r.height];
+  showCtxMenu(collectHits2D(b.plane, b.tag, b.ras, b.x, b.y, cxy), { pinned: true, unfold: b.marker ? ['markers', 'm:0'] : [] });
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && _balloon) hidePointBalloon(); });
 // A click (or tap) in a view — the 3D view or a section — closes the menu
 // (a press that drags doesn't: turning the view, panning). The click that
 // opens one runs after this.
@@ -13435,8 +13687,9 @@ sectionOutlines = new SectionOutlines({
   vr, canvases: { src: canvasA, tgt: canvasB },
   getRef: () => endLabelSrc,
   getCursor: tag => state.get(tag + '.cursor'),
-  // the region probe on: the hovered region outlined too (in that side's sections)
-  outlineHover: () => probeOn && probeType === 'region',
+  // the hovered region outlined too: a region shown solid in 3D (a dimmed
+  // one once clicked, see section-outlines.js) — the region probe on: any
+  outlineHover: v => (probeOn && probeType === 'region') || !!(regionMeshes && regionMeshes.visible && regionMeshes.focused(v)),
   // the region probe's regions (FROM in the probe sections, TO in the cursor sections)
   getOutlined: tag => { const R = probeOn && probeType === 'region' ? regionSet(tag) : []; return R.length ? new Map(R.map(v => [v, 'add'])) : null; },
   // over a marker: its name (+ how many more there)

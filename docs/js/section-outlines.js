@@ -2,11 +2,19 @@
 // With a label volume in memory (index.html's "label volume in memory"),
 // each set of sections (probe, cursor) fills the regions shown in 3D, in
 // all three of its sections where they are cut (once all three are traced),
-// and names the region under the mouse in a small tag next to it — the
-// name only, no outline (outlined too while the region probe is on, and
-// the region probe's picks outlined all along: getOutlined) (a marker's name over a marker). (The menu tells
-// the rest.) Every
-// region's outline is still traced: the SVG screenshot's layers.
+// and names the region under the mouse in a small tag next to it (a
+// marker's name over a marker). HOVER OUTLINE: the hovered region is
+// outlined too when outlineHover(v) says so (a region shown solid in 3D;
+// the region probe on: any) — a region shown dimmed (glass) only once
+// clicked, until the mouse leaves it; a region not shown, never. The
+// region probe's picks are outlined all along (getOutlined). (The menu
+// tells the rest.) Every region's outline is still traced: the SVG
+// screenshot's layers.
+//
+// RAW FILL: while a section's outlines are being traced (a new depth: the
+// traced paths no longer fit), its filled regions are drawn from the cut
+// itself — the label volume's voxels as they are, unsmoothed — so the
+// fills don't blink away while scrolling through the sections.
 //
 // Per section (6: probe and cursor × sag/cor/axi) the label volume is cut
 // along the section plane at its own voxel size — what that section would
@@ -64,7 +72,8 @@ export class SectionOutlines {
   // section (the regions shown in 3D), or null
   // nameAt(tag, pk, x, y): a name for what else is at canvas point (x, y)
   // — a marker, say — shown instead of the region's, or null
-  // outlineHover(): true — the hovered region outlined too (the region probe)
+  // outlineHover(v): true — region v outlined when hovered (a dimmed
+  // region in getFilled: once clicked as well)
   // getOutlined(tag): Map(label → 'add' | 'erase') — regions outlined in a
   // set's sections (the region probe's picks: solid, erased ones dashed), or null
   constructor({ vr, getRef, colorOf, nameOf, getCursor, getFilled, nameAt, outlineHover, getOutlined, canvases }) {
@@ -75,6 +84,7 @@ export class SectionOutlines {
     this.nameOf = nameOf || (v => 'label ' + v); this.getCursor = getCursor || (() => null);
     this.panels = new Map();
     this.hover = { src: null, tgt: null };   // per set: { P, point, client } while the mouse is over a section
+    this.pressed = { src: 0, tgt: 0 };       // per set: the region last clicked (outlined while hovered, even dimmed)
     this.tag = document.createElement('div');  // the hover name tag
     this.tag.className = 'section-outline-name';
     this.tag.style.cssText = 'position:fixed;z-index:61;pointer-events:none;display:none;white-space:nowrap;'
@@ -110,7 +120,8 @@ export class SectionOutlines {
     over.setAttribute('stroke-width', '1.6');
     g.append(fill, picked, under, over); svg.appendChild(g);
     canvas.insertAdjacentElement('afterend', svg);
-    const P = { id, tag, pk, canvas, svg, g, fill, picked, under, over, key: null, geo: null, paths: null, label: 0, fillKey: '', pickKey: '', timer: null };
+    const P = { id, tag, pk, canvas, svg, g, fill, picked, under, over, key: null, geo: null, paths: null, label: 0, fillKey: '', pickKey: '', timer: null,
+                cut: null, cutId: 0 };   // (cut: the label volume along the plane, raw values, W × H)
     this.panels.set(id, P);
     // hover (mouse, pen): the region under the pointer. Touch has no hover:
     // a tap moves the data cursor, whose region is outlined anyway.
@@ -120,10 +131,15 @@ export class SectionOutlines {
       this._showSide(tag);
     };
     canvas.addEventListener('pointermove', hoverAt);
-    canvas.addEventListener('pointerdown', hoverAt);
+    canvas.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') return;
+      const point = this._px(P, e);
+      this.pressed[tag] = P.geo ? this._labelAt(P, point[0], point[1]) : 0;   // (a dimmed region: outlined from now on, while hovered)
+      hoverAt(e);
+    });
     canvas.addEventListener('pointerleave', e => {
       if (e.pointerType === 'touch' || !this.hover[tag] || this.hover[tag].P !== P) return;
-      this.hover[tag] = null; this._showSide(tag);
+      this.hover[tag] = null; this.pressed[tag] = 0; this._showSide(tag);
     });
   }
 
@@ -142,6 +158,7 @@ export class SectionOutlines {
     const key = geo ? geo.key : null;
     if (key !== P.key) {
       P.key = key; P.geo = geo; P.paths = null;
+      P.cut = geo ? this._cut(geo, ref) : null; P.cutId++;   // (RAW FILL meanwhile)
       clearTimeout(P.timer);
       if (geo && this.worker) P.timer = setTimeout(() => this._schedule(P), DEBOUNCE_MS);
     } else if (geo) P.geo = { ...P.geo, toCanvas: geo.toCanvas };  // pan/zoom: new placement only
@@ -196,10 +213,8 @@ export class SectionOutlines {
     return regionOf(ref, ref.raw[x + nx * (y + ny * z)]);
   }
 
-  _schedule(P) {
-    const ref = this.getRef(), geo = P.geo;
-    if (!ref || !geo || geo.key !== P.key) return;
-    // cut the label volume along the plane, nearest voxel
+  // the label volume cut along the plane, nearest voxel: raw values on the grid (W × H)
+  _cut(geo, ref) {
     const { W, H } = geo, out = new Int32Array(W * H), [nx, ny, nz] = ref.shape, raw = ref.raw;
     const A = ref.invAb;
     const base = affine(A, geo.gridToWorld(0.5, 0.5));
@@ -211,6 +226,14 @@ export class SectionOutlines {
         if (xi >= 0 && yi >= 0 && zi >= 0 && xi < nx && yi < ny && zi < nz) out[j * W + i] = raw[xi + nx * (yi + ny * zi)];
       }
     }
+    return out;
+  }
+
+  _schedule(P) {
+    const ref = this.getRef(), geo = P.geo;
+    if (!ref || !geo || geo.key !== P.key) return;
+    const { W, H } = geo;
+    const out = P.cut ? P.cut.slice() : this._cut(geo, ref);   // (a copy: the worker takes it, the raw fill keeps P.cut)
     // an ROI set (bits): each ROI traced on its own (they may overlap) —
     // one 0/1 image per ROI the section cuts, labelled with its region number
     let parts;
@@ -285,32 +308,35 @@ export class SectionOutlines {
     const panels = [...this.panels.values()].filter(P => P.tag === tag);
     const h = this.hover[tag];
     const label = h && h.P.geo ? this._labelAt(h.P, h.point[0], h.point[1]) : 0;
-    const ready = panels.every(P => P.geo && P.paths);
     const filled = this.getFilled();
-    const outline = label && this.outlineHover() ? label : 0;
+    if (this.pressed[tag] && this.pressed[tag] !== label) this.pressed[tag] = 0;   // (left the clicked region)
+    // HOVER OUTLINE: shown solid (or the probe's), or dimmed and clicked; not shown: never
+    const outline = label && (this.outlineHover(label) || (this.pressed[tag] === label && filled && filled.has(label))) ? label : 0;
     const outlined = this.getOutlined(tag);
     for (const P of panels) {
-      const d = ready && outline ? P.paths.get(outline) : null;
-      // the filled regions (each section: those it cuts)
-      const fills = ready && filled ? [...filled].filter(([v]) => P.paths.has(v)) : [];
-      const fk = fills.map(([v, a]) => v + ':' + a + ':' + this.colorOf(v)).join(',') + '|' + P.key;
+      const traced = !!(P.geo && P.paths);
+      const d = traced && outline ? P.paths.get(outline) : null;
+      // the filled regions (each section: those it cuts) — traced, else RAW FILL from the cut
+      const fills = !filled || !P.geo ? [] : traced ? [...filled].filter(([v]) => P.paths.has(v)) : P.cut ? [...filled] : [];
+      const fk = (traced ? 'v' : 'r' + P.cutId) + '|' + fills.map(([v, a]) => v + ':' + a + ':' + this.colorOf(v)).join(',') + '|' + P.key;
       if (fk !== P.fillKey) {
         P.fillKey = fk;
-        P.fill.replaceChildren(...fills.map(([v, a]) => {
+        if (traced || !fills.length) P.fill.replaceChildren(...fills.map(([v, a]) => {
           const f = document.createElementNS('http://www.w3.org/2000/svg', 'path');
           f.setAttribute('d', P.paths.get(v)); f.setAttribute('fill', this.colorOf(v) || '#fff');
           f.setAttribute('fill-opacity', String(a)); f.setAttribute('stroke', 'none');
           return f;
         }));
+        else P.fill.replaceChildren(this._rawFill(P, new Map(fills)));
       }
       if (!d) { if (P.label) { P.under.setAttribute('d', ''); P.over.setAttribute('d', ''); P.label = 0; } }
       else if (outline !== P.label) {
         P.under.setAttribute('d', d); P.over.setAttribute('d', d);
-        P.over.setAttribute('stroke', this.colorOf(outline) || '#fff');
+        P.over.setAttribute('stroke', '#fff');   // (white, as the name tag: the region's own colour is its fill already)
         P.label = outline;
       }
       // the outlined regions (each section: those it cuts)
-      const outs = ready && outlined ? [...outlined].filter(([v]) => P.paths.has(v)) : [];
+      const outs = traced && outlined ? [...outlined].filter(([v]) => P.paths.has(v)) : [];
       const ok = outs.map(([v, st]) => v + ':' + st + ':' + this.colorOf(v)).join(',') + '|' + P.key;
       if (ok !== P.pickKey) {
         P.pickKey = ok;
@@ -337,6 +363,36 @@ export class SectionOutlines {
       this.tagSide = tag;
     } else if (this.tagSide === tag || !this.tagSide) { this.tag.style.display = 'none'; this.tagSide = null; }
   }
+  // RAW FILL: the filled regions of a section's cut as an image on the grid
+  // (one pixel per grid pixel, drawn without smoothing) — fills: Map(label → opacity)
+  _rawFill(P, fills) {
+    const { W, H } = P.geo, ref = this.getRef(), cut = P.cut;
+    const cv = this._rawCanvas || (this._rawCanvas = document.createElement('canvas'));
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d'), img = ctx.createImageData(W, H), d = img.data;
+    const col = new Map();
+    for (const [v, a] of fills) {
+      const hex = this.colorOf(v) || '#ffffff';
+      col.set(v, [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16), Math.round(255 * a)]);
+    }
+    let last = 0, c = null;
+    for (let i = 0; i < W * H; i++) {
+      const raw = cut[i];
+      if (!raw) continue;
+      if (raw !== last) { last = raw; c = col.get(ref ? regionOf(ref, raw) : raw) || null; }
+      if (!c) continue;
+      d[4 * i] = c[0]; d[4 * i + 1] = c[1]; d[4 * i + 2] = c[2]; d[4 * i + 3] = c[3];
+    }
+    ctx.putImageData(img, 0, 0);
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'image');
+    el.setAttribute('href', cv.toDataURL());
+    el.setAttribute('x', 0); el.setAttribute('y', 0); el.setAttribute('width', W); el.setAttribute('height', H);
+    el.setAttribute('preserveAspectRatio', 'none');
+    el.setAttribute('class', 'raw-fill');
+    el.style.imageRendering = 'pixelated';
+    return el;
+  }
+
   // No name tag while true (a menu is open over the sections).
   setQuiet(q) { this.quiet = !!q; if (q) { this.tag.style.display = 'none'; this.tagSide = null; } }
 
@@ -383,7 +439,7 @@ export class SectionOutlines {
     const fills = labels.map(v => region(v, 'fill="' + (this.colorOf(v) || '#fff') + '" stroke="none"', '-fill')).join('');
     let shown = '';
     if (P.svg.style.display !== 'none') {
-      const filled = [...P.fill.children].map(f => '<path d="' + f.getAttribute('d') + '" fill="' + f.getAttribute('fill') + '" fill-opacity="' + f.getAttribute('fill-opacity') + '"/>').join('')
+      const filled = [...P.fill.children].filter(f => f.tagName === 'path').map(f => '<path d="' + f.getAttribute('d') + '" fill="' + f.getAttribute('fill') + '" fill-opacity="' + f.getAttribute('fill-opacity') + '"/>').join('')
         + [...P.picked.children].map(f => '<path d="' + f.getAttribute('d') + '" fill="none" stroke="' + f.getAttribute('stroke') + '" stroke-width="' + w(+f.getAttribute('stroke-width')) + '" stroke-linejoin="round"'
           + (f.getAttribute('stroke-dasharray') ? ' stroke-dasharray="' + f.getAttribute('stroke-dasharray').split(' ').map(x => w(+x)).join(' ') + '"' : '') + '/>').join('');
       const d = P.over.getAttribute('d');

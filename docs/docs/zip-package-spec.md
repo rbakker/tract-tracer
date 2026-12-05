@@ -313,8 +313,10 @@ Otherwise use a word of your own, such as `"native"` or `"sub-01"`.
 
 - No transformation is applied.
 - The space is shown in the item's ⓘ.
-- Loading a package in a space that doesn't line up with one already loaded
-  gives a warning. The ICBM 2009 a, b and c versions count as one space:
+- A package in the same space as one loaded can be added to it (see
+  *Packages that belong together*). Loading files in a space that doesn't
+  line up with one still loaded gives a warning, once the drop is read.
+  The ICBM 2009 a, b and c versions count as one space:
   they line up to within about a millimetre.
 
 ### View
@@ -396,17 +398,20 @@ volumes is dropped while something is loaded:
 
 - **Same zip file name as one loaded:** a new version of it. It replaces
   everything.
-- **Any of its volumes already loaded:** same file name and same size,
-  taken from the zip without reading the file. The app asks **Add** or
-  **Replace**. Add loads only what is new and leaves out every file that
-  is already loaded (same name and size): volumes, lookup tables,
-  tractograms, `.dqz` files, markers. The view and the shown volume stay
-  as they are. A new `.dqz` file attaches to a loaded tractogram by its
-  uuid, as usual.
-- **Otherwise:** a different dataset. It replaces everything.
+- **In the same space as a package still loaded:** the `space` named in
+  its `datapackage.json` (the package, or a resource of it) or in one of its
+  graph files matches the space of a loaded package. The ICBM 2009 a, b and
+  c versions count as one space. The app asks **Add** or **Replace**. Add
+  loads only what is new and leaves out every file that is already loaded
+  (same name and size): volumes, lookup tables, tractograms, `.dqz` files,
+  markers. The view and the shown volume stay as they are. A new `.dqz`
+  file attaches to a loaded tractogram by its uuid, as usual.
+- **Otherwise:** another space, or no space named on either side: a
+  different dataset. It replaces everything, without asking.
 
 So, for packages meant to be added together:
 
+- **Give them the same `space`.**
 - **Give the zips different file names.**
 - **Copy shared files unchanged.** Same name and same bytes. A volume
   written again, even with identical voxels, can differ in size once
