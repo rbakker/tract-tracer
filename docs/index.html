@@ -393,6 +393,11 @@ body.left-folded #rail{display:none;}   /* folded: the rail goes too; ☰ brings
 .hover-tip .ctx-x:hover{color:var(--bright);}
 .hover-tip .ctx-caret{cursor:inherit;}
 .hover-tip .ctx-caret.ctx-leaf{font-size:9px;opacity:0.7;}
+.hover-tip .ctx-l1 > .ctx-caret.ctx-leaf, .hover-tip .ctx-l2 > .ctx-caret.ctx-leaf{visibility:hidden;}   /* (a list under a row: indented, no bullets) */
+/* a volume's name that opens its tab: as the ☰ menu's entries (dim, bright on hover) */
+.hover-tip .ctx-tablink{background:none;border:1px solid transparent;padding:1px 6px;margin:0 0 0 -6px;font:inherit;color:var(--dim);
+  cursor:pointer;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;}
+.hover-tip .ctx-tablink:hover{color:var(--bright);background:rgba(255,255,255,0.05);}
 .hover-tip .ctx-line.ctx-l0 ~ .ctx-line.ctx-l0{margin-top:5px;}   /* more room between the summaries */
 .hover-tip .ctx-moves{display:flex;gap:8px;flex-wrap:wrap;}
 .hover-tip .ctx-fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
@@ -1044,7 +1049,7 @@ input[type=file]{display:none;}
       <label>unselected</label>
       <input type="color" autocomplete="off" id="paint-ctx-color" value="#3a7bff" style="width:38px;height:20px;border:none;background:none;cursor:pointer;padding:0;">
     </div>
-    <div class="probe-act-row"><button class="probe-activate" id="probe-show" autocomplete="off" data-tip="make these settings the probe's, and show the probe sections">ACTIVATE</button><button class="probe-activate" id="probe-clear" autocomplete="off" data-tip="no selection: all streamlines shown again (X, with the mouse over the probe sections)">RESET</button><span class="probe-act-state" id="probe-state"></span></div>
+    <div class="probe-act-row"><button class="probe-activate" id="probe-show" autocomplete="off" data-tip="make these settings the probe's, and show the probe sections">ACTIVATE</button><button class="probe-activate" id="probe-clear" autocomplete="off" data-tip="no selection: all streamlines shown again (X, with the mouse over the probe sections)">RESET</button><button class="probe-activate" id="probe-off" autocomplete="off" data-tip="no probe: its sections hidden, all streamlines shown (ACTIVATE: on again)">OFF</button><span class="probe-act-state" id="probe-state"></span></div>
     <div class="ctl-row" data-tip="Save the selected streamlines as a .tck file (MRtrix), under this name.">
       <label>save·selection</label>
       <input id="sel-name" class="view-json rp-kw" type="text" spellcheck="false" autocomplete="off" placeholder="name">
@@ -1491,7 +1496,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-12-05j');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-06e');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -1846,6 +1851,7 @@ function setProbeOn(on, { update = true } = {}) {
 }
 function showProbeRows() {
   document.querySelectorAll('.probe-setting').forEach(el => { el.style.display = probeOn ? '' : 'none'; });
+  { const off = document.getElementById('probe-off'); if (off) off.disabled = !probeOn; }
   for (const [name, v] of [['probe-scope', uiScope], ['probe-sel-mode', selMode]]) {
     const r = document.querySelector(`input[name="${name}"][value="${v}"]`); if (r) r.checked = true;
   }
@@ -2220,7 +2226,8 @@ function drawMarkers2D(cvs, planeKey, cursor, tag) {
 // ticks (the 3D view's grey cross — a ghost cursor: the menu doesn't move
 // the cursor).
 function drawPickMark2D(cvs, planeKey, cursor, tag) {
-  if (_markMenuAt) drawReticle2D(cvs, planeKey, cursor, tag, _markMenuAt, '#a8aeb6');
+  // (a section's own menu follows its cursor: no ghost needed — a 3D menu's point: marked)
+  if (_markMenuAt && !(ctxMenu && ctxMenu.hits.where === '2d')) drawReticle2D(cvs, planeKey, cursor, tag, _markMenuAt, '#a8aeb6');
 }
 // A ring with four ticks outside it, open in the middle (the mouse pointer
 // resting on the point doesn't hide it), at world point p — when the
@@ -2388,13 +2395,17 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
       pickRegionAt(tag, vr.canvasToRas(planeKey, ex, ey, tag));
     }
     // a click that placed the cursor (or on a marker): the point balloon there
-    function balloonHere(marker = null, e = null) {
+    // (the name: a marker's, else the region's here — as the hover tag next to
+    // the mouse, which then gives way to it; namedOnly: no plain (i) — a menu is open)
+    function balloonHere(marker = null, e = null, namedOnly = false) {
       if (tag === 'src' && paintActive()) return;
       if (probeOn && probeType === 'region') return;   // (the click picked FROM / TO)
       const ras = marker ? marker.at : state.get(tag + '.cursor');
       if (!ras || !state.get('anat.file')) return;
-      showPointBalloon({ where: '2d', ras: ras.slice(), plane: planeKey, tag, marker: !!marker, click: e ? { x: e.clientX, y: e.clientY } : null,
-                         label: marker ? markerBalloonName(marker) : null });
+      const reg = marker ? null : regionHereAny(ras);
+      const label = marker ? markerBalloonName(marker) : reg != null ? regionBalloonName(reg) : null;
+      if (namedOnly && !label) { hidePointBalloon(); return; }
+      showPointBalloon({ where: '2d', ras: ras.slice(), plane: planeKey, tag, marker: !!marker, click: e ? { x: e.clientX, y: e.clientY } : null, label });
     }
     // a click on the spot of this section's balloon: its menu
     function againHere(e) {
@@ -2402,6 +2413,34 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
       return balloonSameSpot('2d', e.clientX, e.clientY, e.pointerType === 'touch', b => b.plane === planeKey && b.tag === tag);
     }
     let again = null;   // (a press on the balloon's spot: the balloon — the cursor stays, the click opens its menu)
+    // "At the cursor" open at the press: a click shows the new cursor in it
+    // (no balloon); a drag closes it. "At last 3D click", or a tool that
+    // takes the click (paint, the region probe): the open menu closes.
+    let follow = false, followRaf = 0, followAt = null;
+    const toolTakes = () => (tag === 'src' && paintActive()) || (probeOn && probeType === 'region');
+    function followMenu(e, marker = null) {
+      const ras = state.get(tag + '.cursor');
+      if (!follow || !ras) return;
+      followAt = { ras: ras.slice(), x: e.clientX, y: e.clientY, marker };
+      if (followRaf) return;
+      followRaf = requestAnimationFrame(() => {
+        followRaf = 0;
+        const q = followAt;
+        if (!q) return;
+        menuTo(collectHits2D(planeKey, tag, q.ras, q.x, q.y, vr.rasToCanvas(planeKey, ...q.ras, tag)), q.marker ? ['markers', 'm:0'] : []);
+        balloonHere(q.marker, { clientX: q.x, clientY: q.y }, true);   // (a name: shown with the menu)
+      });
+    }
+    function startPress() {
+      follow = !!ctxMenu && ctxMenu.hits.where === '2d' && !toolTakes();
+      if (ctxMenu && !follow) { hideBundleTooltip(true); setMarkerHoverState(null); }
+    }
+    // a drag with the menu open: it closes
+    function dragStarted() {
+      if (!follow) return;
+      follow = false;
+      if (ctxMenu) { hideBundleTooltip(true); setMarkerHoverState(null); }
+    }
     function markerMenu(e, touch = false) {
       const mk = pressMk; pressMk = null;
       if (ctxMenu) hideBundleTooltip(true);
@@ -2496,7 +2535,8 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
           dragBtn = 0; // one finger acts like a left-click: place the cursor
           lastActivePanel[tag] = planeKey;
           positionLabelBadge(tag);
-          again = againHere(e);
+          startPress();
+          again = follow ? null : againHere(e);
           const mk = again ? null : markerUnder(e);
           if (again) pressMk = null; else if (mk) pressMarker(mk); else { pressMk = null; place(e); }
           // held still: the menu
@@ -2516,13 +2556,14 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
       lastActivePanel[tag] = planeKey;
       positionLabelBadge(tag);
       c.setPointerCapture(e.pointerId);
-      pressMk = null;
-      again = dragBtn === 0 ? againHere(e) : null;
+      pressMk = null; follow = false;
+      if (dragBtn === 0) startPress();
+      again = dragBtn === 0 && !follow ? againHere(e) : null;
       if (dragBtn === 0 && !again) { const mk = markerUnder(e); if (mk) pressMarker(mk); else place(e); }
     });
 
     c.addEventListener('pointermove', e => {
-      if (downAt && !moved && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > (e.pointerType === 'touch' ? 10 : 4)) { moved = true; clearTimeout(holdTimer); pressMk = null; }
+      if (downAt && !moved && Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y) > (e.pointerType === 'touch' ? 10 : 4)) { moved = true; clearTimeout(holdTimer); if (dragBtn === 0) dragStarted(); pressMk = null; }
       if (e.pointerType !== 'touch' && !e.buttons) {   // hovering: a marker outlined
         const mk = markerUnder(e);
         c.style.cursor = mk ? 'pointer' : tag === 'src' ? probeCursor() : '';
@@ -2577,7 +2618,8 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
         const tap = !moved && torder.length === 1 && dragBtn === 0;
         _touchPick = true;
         try {
-          if (tap && again) openBalloonMenu(again);
+          if (follow) { followMenu(e, pressMk); follow = false; }   // (the menu shows the new cursor: no balloon)
+          else if (tap && again) openBalloonMenu(again);
           else if (tap && pressMk) balloonHere(pressMk, e);
           else if (tap) { regionClick(e); balloonHere(null, e); }
         } finally { _touchPick = false; }
@@ -2589,7 +2631,8 @@ function initSliceInteraction(planeKey, getCanvas, tag, redrawFn) {
         else if (torder.length >= 2) pinchDist0 = touchMid().dist; // dropped from 3+ back to 2 - restart pinch baseline
         return;
       }
-      if (dragBtn === 0 && !moved && again) openBalloonMenu(again);
+      if (follow) { if (dragBtn === 0 && !moved) followMenu(e, pressMk); follow = false; }   // (the menu shows the new cursor: no balloon)
+      else if (dragBtn === 0 && !moved && again) openBalloonMenu(again);
       else if (dragBtn === 0 && pressMk && !moved) balloonHere(pressMk, e);
       else if (dragBtn === 0 && downAt && !moved) { regionClick(e); balloonHere(null, e); }
       pressMk = null;
@@ -3399,7 +3442,7 @@ function collectHits(clientX, clientY) {
     _coordNdc.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     _coordRay.setFromCamera(_coordNdc, camera);
     const hit = regionMeshes.pickSolid(_coordRay);
-    if (hit) { const w = camDepth(hit.point); solids.push([w, hit.point, 'region', w]); }
+    if (hit) { const w = camDepth(hit.point); solids.push([w, hit.point, 'region', w, hit.label]); }
   }
   let wCut = Math.min(Infinity, ...solids.map(x => x[0]));
   // regions: the one(s) forming the surface count too — up to 1.5 mm behind it
@@ -3418,12 +3461,17 @@ function collectHits(clientX, clientY) {
     bundle: virtualProbeOn() || probeCounts() ? null : pickBundleEnd(clientX, clientY, wCut),   // the probe replaces the bundle picker
     near: probeCounts() ? (pickVirtualProbe(clientX, clientY, wCut, { R: nearMm(), ends: nearEnds() }) || { count: 0, r: nearMm(), ends: nearEnds() }) : null,
     region: pickRegions(clientX, clientY, Math.min(wRegions, wCut === Infinity ? Infinity : wCut + 1.5)),
+    segRegions: segRef && segMeshes ? pickRegions(clientX, clientY, Math.min(wRegions, wCut === Infinity ? Infinity : wCut + 1.5), segRef) : null,
   };
   // (nothing solid: the glass brain's rim, else the first region met)
+  h.solidRegion = solids.length && solids[0][2] === 'region' ? solids[0][4] : null;   // (the click's own region: its name in the balloon)
   h.coord = vprobe && vprobe.count ? { ras: vprobe.center.slice(), what: 'probe' }
     : solids.length ? { ras: solids[0][1].slice(), what: solids[0][2] }
     : brain && brain.visible !== false ? { ras: brain.ras.slice(), what: 'volume' }
     : h.region ? { ras: h.region.ras.slice(), what: 'region' } : null;
+  // the surface paint where the click met the brain's surface (not a marker or region before it)
+  h.paint = brain && brain.kind === 'brain' && h.coord && h.coord.what !== 'marker' && h.coord.what !== 'region'
+    ? paintValueAt(brain.ras, viewRayDir(clientX, clientY)) : null;
   return h;
 }
 // What is at a point of a section (the menu there): the point itself —
@@ -3490,8 +3538,7 @@ const hitsKey = h => [h.marker ? 'm' + h.marker.rec.file.name + ':' + h.marker.i
 // (in 3D, and not cut away itself). { labels, ras: the first one's entry
 // point } or null. Steps of half a voxel through the whole volume box.
 const _rgNear = new THREE.Vector3(), _rgFar = new THREE.Vector3();
-function pickRegions(clientX, clientY, wMax = Infinity) {
-  const ref = endLabelSrc;
+function pickRegions(clientX, clientY, wMax = Infinity, ref = endLabelSrc) {
   if (!ref) return null;
   const rect = threeCanvas.getBoundingClientRect();
   const nx0 = ((clientX - rect.left) / rect.width) * 2 - 1, ny0 = -((clientY - rect.top) / rect.height) * 2 + 1;
@@ -3536,8 +3583,9 @@ function pickRegions(clientX, clientY, wMax = Infinity) {
 // a place, one summary row per kind. Opened from the point balloon (its
 // (i) or name box, or a click on the same spot again; a marker: its
 // details folded out), by a long press on touch — in 3D on the line of
-// sight (LINE·OF·SIGHT MENU), in a section at the point within the slab
-// (WHAT·IS·HERE MENU) — or by » in a section's badge (its cursor).
+// sight ("At last 3D click"), in a section at the point within the slab
+// ("At the cursor") — or by » in a section's badge (its cursor). The two
+// are independent: a click in the other view closes the open one.
 //   ▸ Streamlines:  3 bundles visible nearby      (3D: all their ends there light up)
 //                   (a section: the bundles passing within a few px)
 //     Volume:       ◩ T1w.nii.gz          (▸ only with several volumes)
@@ -3556,12 +3604,12 @@ function pickRegions(clientX, clientY, wMax = Infinity) {
 const ctxOpenMemory = new Set();
 function showCtxMenu(h, { pinned = false, at = null, unfold = [] } = {}) {
   ctxHintDone();   // (the hint: until the menu first shows)
-  hidePointBalloon(false);   // (the menu takes its place; its point stays marked)
+  if (!(_balloon && _balloon.label)) hidePointBalloon(false);   // (the menu takes the (i)'s place — a name stays with it)
   clearTimeout(_bundleTipTimer);
   if (markerCard) closeMarkerCard();
   ctxMenu = { hits: h, key: hitsKey(h), sx: h.sx, sy: h.sy, pinned, open: new Set(pinned ? ctxOpenMemory : []) };
   for (const k of unfold) ctxMenu.open.add(k);
-  if (sectionOutlines) sectionOutlines.setQuiet(true);   // (no hover names over it)
+  // (hover names stay on: the menu, above them, covers what it overlaps)
   _markMenuAt = h.coord ? h.coord.ras.slice() : null; updatePickMark(); markers2DChanged();   // (the point, marked in 3D and the sections)
   ctxMenu.openedAt = performance.now();
   const el = bundleTipEl;
@@ -3592,9 +3640,16 @@ function ctxLightEnds(only = null) {
 }
 // Where the menu may be: over the 3D view (its menu), or anywhere in the
 // window (a section's: the sections are small).
-function ctxBounds() {
-  if (ctxMenu && ctxMenu.hits.where === '2d') return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-  return document.getElementById('middle').getBoundingClientRect();
+function ctxBounds() {   // (both menus: the whole window — dragged anywhere)
+  return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
+}
+// An open menu, for another point (a click in a view while it is open):
+// its content anew, where it stands (dragged there, perhaps).
+function menuTo(h, unfold = []) {
+  const el = bundleTipEl, had = !!ctxMenu, x = el.style.left, y = el.style.top;
+  if (had) hideBundleTooltip(true);
+  showCtxMenu(h, { pinned: true, unfold });
+  if (had) { el.style.left = x; el.style.top = y; const r = el.getBoundingClientRect(); ctxMenu.x = r.left; ctxMenu.y = r.top; fitCtxMenu(); }
 }
 // The menu next to a point (client px): below right of it, else where it fits.
 function placeMenu(el, x, y) {
@@ -3625,7 +3680,7 @@ function renderCtxMenu() {
   const bar = document.createElement('div');
   bar.className = 'ctx-title';
   const ttl = document.createElement('span');
-  ttl.textContent = in2D ? 'What·is·here menu' : 'Line·of·sight menu';
+  ttl.textContent = in2D ? 'At the cursor' : 'At last 3D click';
   const close = document.createElement('button');
   close.className = 'ctx-x'; close.textContent = '×'; close.title = 'close (Esc)';
   close.addEventListener('click', e => { e.stopPropagation(); hideBundleTooltip(true); setMarkerHoverState(null); });
@@ -3666,6 +3721,27 @@ function renderCtxMenu() {
   // a summary's tag ("Streamlines:" …), a fixed-width column
   const tag = t => text(t, 'ctx-tag');
   const nest = (level) => { const d = document.createElement('div'); d.className = 'dt-settings ctx-sub ctx-l' + level; el.appendChild(d); return d; };
+  // a volume's name that opens ANATOMY at its section (as the ☰ menu's entries)
+  // the probe off (as PROBE › OFF): all streamlines shown, the probe sections hidden
+  const probeOffButton = () => makeSettingsButton('probe off', () => { setProbeOn(false); hideBundleTooltip(true); }, 'no probe: its sections hidden, all streamlines shown (PROBE › ACTIVATE: on again)');
+  const tabLink = (name, section, page = 'anatomy') => {
+    const b = document.createElement('button');
+    b.className = 'ctx-tablink'; b.textContent = name;
+    b.dataset.tip = 'open ' + page.toUpperCase() + (section ? ' › ' + section : '');
+    b.addEventListener('click', e => { e.stopPropagation(); window.openLeftTabAt(page, section ? [section] : []); });
+    return b;
+  };
+  const labelChapter = (key, title, vol, labels, meshes, mvol, section) => {
+    const name = v => labelEntry(v, mvol)[0];
+    const head = in2D
+      ? (labels.length ? text(labels.map(name).join(', '), 'ctx-text') : text('background', 'ctx-text ctx-dim'))
+      : count(labels.length, labels.length === 1 ? 'region in line of sight' : 'regions in line of sight');
+    if (in2D) head.dataset.tip = head.textContent;   // (cut when long: in full on hover)
+    row(key, [tag(title), head]);
+    if (!open.has(key)) return;
+    row(null, [tabLink(vol ? vol.label || (vol.file && vol.file.name) || '' : '', section)], { level: 1 });
+    for (const v of labels) row(null, regionRowControls(v, meshes, mvol), { level: 1 });
+  };
 
   const sections = {
     bundle: () => {
@@ -3684,22 +3760,25 @@ function renderCtxMenu() {
         const d = nest(1);
         d.classList.add('ctx-moves');
         d.append(makeSettingsButton('make it the FROM region', () => { state.update({ 'src.cursor': pos.slice() }); pickRegionAt('src', pos); hideBundleTooltip(true); }, 'moves the probe cursor (left sections) into this region'),
-                 makeSettingsButton('make it the TO region', () => { state.update({ 'tgt.cursor': pos.slice() }); pickRegionAt('tgt', pos); hideBundleTooltip(true); }, 'moves the cursor of the right sections into this region'));
+                 makeSettingsButton('make it the TO region', () => { state.update({ 'tgt.cursor': pos.slice() }); pickRegionAt('tgt', pos); hideBundleTooltip(true); }, 'moves the cursor of the right sections into this region'),
+                 probeOffButton());
         return;
       }
       if (virtualProbeOn()) {                // probe on: what a probe here finds
         const vp = h.vprobe, n = vp ? vp.count : 0;
         const what = probeEndsOnly ? 'end here' : 'pass through here';
-        row(n ? 'vprobe' : null, [tag('Streamlines:'), count(n.toLocaleString(), what), text('≤ ' + (+radius.toPrecision(3)) + ' mm', 'ctx-text ctx-dim')]);
-        if (!n || !open.has('vprobe')) return;
+        row('vprobe', [tag('Streamlines:'), count(n.toLocaleString(), what), text('≤ ' + (+radius.toPrecision(3)) + ' mm', 'ctx-text ctx-dim')]);
+        if (!open.has('vprobe')) return;
         const d = nest(1);
         d.classList.add('ctx-moves');
-        d.append(makeSettingsButton('move probe here', () => { state.update({ 'src.cursor': vp.center.slice() }); hideBundleTooltip(true); }, 'the probe (left sections) to here — selects these streamlines'));
+        if (n) d.append(makeSettingsButton('move probe here', () => { state.update({ 'src.cursor': vp.center.slice() }); hideBundleTooltip(true); }, 'the probe (left sections) to here — selects these streamlines'));
+        d.append(probeOffButton());
         return;
       }
       if (probeOn) {   // another probe (paint; the sphere at ALL): what passes here — not its on/off
         const nr = h.near || { count: 0, r: nearMm(), ends: nearEnds() };
-        row(null, [tag('Streamlines:'), count(nr.count.toLocaleString(), nr.ends ? 'end here' : 'pass here'), text('≤ ' + (+nr.r.toPrecision(2)) + ' mm', 'ctx-text ctx-dim')]);
+        row('nprobe', [tag('Streamlines:'), count(nr.count.toLocaleString(), nr.ends ? 'end here' : 'pass here'), text('≤ ' + (+nr.r.toPrecision(2)) + ' mm', 'ctx-text ctx-dim')]);
+        if (open.has('nprobe')) { const d = nest(1); d.classList.add('ctx-moves'); d.append(probeOffButton()); }
         return;
       }
       if (!isBundle && groups.length === 1) { // one tractogram, probe off: as the volume — on/off, focused/dimmed, its name
@@ -3733,47 +3812,41 @@ function renderCtxMenu() {
         if (has && open.has(key)) buildBundleSettings(g, nest(2));
       }
     },
+    // a section: the shown volume's value here (nearest voxel), ▸ its name (→ ANATOMY);
+    // 3D: what the surface is painted with here, if painted (the value on a
+    // surface itself is neither tissue nor background), ▸ both volumes' names
     volume: () => {
-      if (!activeVolume || !state.get('anat.file')) return; // (always there with a volume)
-      const multi = volumes.length > 1;
-      // checkbox: drawn or not (the volume shader none); sun: solid, or glass (unlit)
-      const on = renderMode !== 'none', solidish = (on ? renderMode : _shownRenderMode) === 'solid';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox'; cb.className = 'dt-check'; cb.checked = on;
-      cb.title = on ? 'drawn — click: switch off' : 'switched off — click: draw';
-      cb.addEventListener('click', e => e.stopPropagation());
-      cb.addEventListener('change', () => setRenderMode(cb.checked ? _shownRenderMode : 'none'));
-      const fb = makeBrickButton();
-      const gained = intensityApplies(activeVolume);
-      row(multi || gained ? 'volume' : null, [tag('Volume:'), cb, fb, Object.assign(text(activeVolume.file.name, 'ctx-text ctx-fname'), { title: activeVolume.file.name })]);
-      if (in2D && h.value != null) {   // its value here (a label volume shown: the region's name too)
-        const v = h.value, e = modality === 'seg' && lutMap ? lutMap.get(Math.round(v)) : null;
-        row(null, [tag('Value:'), text(String(+(+v).toPrecision(5)) + (e ? '  ' + e.name : ''), 'ctx-text')]);
-      }
-      if ((multi || gained) && open.has('volume')) {
-        const d = nest(1);
-        if (multi) d.appendChild(makeChoiceRow('anatomy', volumes.map((v, i) => [String(i), v.label]), String(volumes.indexOf(activeVolume)),
-          value => { const v = volumes[+value]; if (v) selectVolume(v).then(() => renderCtxMenu()); }, 'the volume shown'));
-        if (gained) buildIntensityRow(activeVolume, d, refreshTreeSoon);   // (the same per-volume setting as in ANATOMY)
-      }
-    },
-    region: () => {
-      if (!regionMeshes || !labelVolCandidates().length) return; // (shown whenever there is a label volume)
-      const labels = endLabelSrc && h.region ? h.region.labels : [];
-      if (in2D) {   // the region here (an ROI set: each of its ROIs here), ▸ the label volume
-        row('regions', [tag('Parcellation:'), ...(!endLabelSrc ? [text('off', 'ctx-text ctx-dim')] : labels.length ? regionRowControls(labels[0]) : [text('background', 'ctx-text ctx-dim')])]);
-        for (const v of labels.slice(1)) row(null, [tag(''), ...regionRowControls(v)]);
-        if (open.has('regions')) nest(1).appendChild(labelVolumeChoiceRow());
+      if (!in2D) {
+        const pv = h.paint;
+        if (!pv || !activeVolume) return;
+        const what = pv.label != null ? text('painted ' + pv.name, 'ctx-text')
+          : pv.value != null ? text('painted ' + (+pv.value.toPrecision(4)), 'ctx-text') : text('not painted here', 'ctx-text ctx-dim');
+        row('volume', [tag('Volume:'), what, ...(pv.value != null ? [text('(depth ' + pv.depth.toFixed(1) + ' mm)', 'ctx-text ctx-dim')] : [])]);
+        if (open.has('volume')) {
+          row(null, [tabLink(activeVolume.label || activeVolume.file.name, 'Image volume')], { level: 1 });
+          row(null, [text('painted by', 'ctx-text ctx-dim'), tabLink(pv.src.label || pv.src.file.name, 'Image volume')], { level: 1 });
+        }
         return;
       }
-      row('regions', [tag('Parcellation:'), endLabelSrc ? count(labels.length, labels.length === 1 ? 'region in line of sight' : 'regions in line of sight') : text('off', 'ctx-text ctx-dim')]);
-      if (!open.has('regions')) return;
-      nest(1).appendChild(labelVolumeChoiceRow());
-      for (const v of labels) row(null, regionRowControls(v), { level: 1 });
+      if (!activeVolume || !state.get('anat.file') || !h.ras) return;
+      const value = volumeValueAt(h.ras);
+      if (value == null) return;
+      const e = modality === 'seg' && lutMap ? lutMap.get(Math.round(value)) : null;   // (a label volume shown: the region's name too)
+      row('volume', [tag('Volume:'), text(String(+(+value).toPrecision(5)) + (e ? '  ' + e.name : ''), 'ctx-text'), text('nearest voxel', 'ctx-text ctx-dim')]);
+      if (open.has('volume')) row(null, [tabLink(activeVolume.label || activeVolume.file.name, 'Image volume')], { level: 1 });
     },
-    seg: () => {   // (a section: the SEGMENTATION's region here)
-      if (!in2D || !h.seg || !segMeshes) return;
-      h.seg.forEach((v, i) => row(null, [tag(i ? '' : 'Segmentation:'), ...regionRowControls(v, segMeshes, segVol)]));
+    // Parcellation (the label volume in memory) and Segmentation: the same
+    // chapter — a section: the region here; 3D: how many in line of sight
+    // — ▸ the volume's name (→ ANATOMY), then those regions, each with its
+    // controls. Not there without such a volume ('---': none).
+    region: () => {
+      if (!regionMeshes || !endLabelSrc) return;
+      labelChapter('regions', 'Parcellation:', endLabelSrc.vol, h.region ? h.region.labels : [], regionMeshes, undefined, 'Parcellation');
+    },
+    seg: () => {
+      if (!segMeshes || !segRef) return;
+      const labels = in2D ? h.seg || [] : h.segRegions ? h.segRegions.labels : [];
+      labelChapter('segs', 'Segmentation:', segVol, labels, segMeshes, segVol, 'Segmentation');
     },
     marker: () => {
       if (!markerSets.length) return;        // (shown whenever there are markers)
@@ -3781,16 +3854,18 @@ function renderCtxMenu() {
       const all = h.marker ? (h.marker.all || [h.marker]) : [];
       row('markers', [tag('Markers:'), shown ? count(all.length, in2D ? 'here' : 'nearby') : text('off', 'ctx-text ctx-dim')]);
       if (!open.has('markers')) return;
-      // the marker files: on / off
+      // (the first marker here: folded out by default, once per menu point)
+      if (ctxMenu && !ctxMenu.mDefault) { ctxMenu.mDefault = true; if (all.length && ![...open].some(k => k.startsWith('m:'))) open.add('m:0'); }
+      // per marker file: its name (→ MARKERS), then its markers here
       for (const rec of markerSets) {
-        const cb = document.createElement('input');
-        cb.type = 'checkbox'; cb.className = 'dt-check'; cb.checked = !!rec.visible;
-        cb.title = rec.visible ? 'shown — click: switch off' : 'switched off — click: show';
-        cb.addEventListener('click', e => e.stopPropagation());
-        cb.addEventListener('change', () => { rec.visible = cb.checked; if (rec.group) rec.group.visible = cb.checked; registerMarkerItems(); render3D(); renderCtxMenu(); markers2DChanged(); });
-        row(null, [cb, Object.assign(text(rec.set.name || rec.file.name, 'ctx-text ctx-fname'), { title: rec.file ? rec.file.name : '' })], { level: 1 });
+        row(null, [tabLink(rec.set.name || rec.file.name, null, 'markers')], { level: 1 });
+        all.forEach((m, i) => { if (m.rec === rec) markerLine(m, i); });
       }
-      all.forEach((m, i) => {
+    },
+  };
+  // one marker here: its id, its colour property's value, its place — folded out: its details
+  const markerLine = (m, i) => {
+      {
         const { rec, index } = m, set = rec.set, key = 'm:' + i;
         const cb = rec.overlay && rec.overlay.color_by || rec.style.color_by;
         const p = cb && set.props.get(cb);
@@ -3803,25 +3878,7 @@ function renderCtxMenu() {
           const d = nest(2);
           renderMarkerDetails(d);
         }
-      });
-    },
-    frame: () => {   // the cursor in 3D: its frames and its axes
-      if (in2D || !state.get('anat.file')) return; // (always there with a volume: neither is picked)
-      const opt = (name, on, set) => {
-        const lab = document.createElement('label');
-        lab.className = 'frame-row';
-        const cb = document.createElement('input');
-        cb.type = 'checkbox'; cb.className = 'dt-check'; cb.checked = on;
-        cb.addEventListener('change', () => set(cb.checked));
-        lab.append(cb, text(name, 'ctx-text'));
-        return lab;
-      };
-      const both = document.createElement('span');
-      both.style.display = 'flex'; both.style.gap = '10px';
-      both.append(opt('frames', framesVisible, on => setCursorShow({ frames: on })),
-                  opt('axes', cursorAxesOn, on => setCursorShow({ axes: on })));
-      row(null, [tag('Cursor:'), both]);
-    },
+      }
   };
   sections.coord = () => {
     const c = h.coord;
@@ -3841,7 +3898,6 @@ function renderCtxMenu() {
     };
     d.append(copy('copy mm', c.ras.map(v => v.toFixed(1)).join(' '), 'copy the world coordinate: ' + mm));
     if (vox) d.append(copy('copy voxel', vox.join(' '), 'copy the voxel indices in the shown volume\'s file: ' + vox.join(' ')));
-    if (probeOn && groups.length && !(in2D && h.tag === 'src')) d.append(makeSettingsButton('move probe here', () => state.update({ 'src.cursor': c.ras.slice() }), 'the probe (left sections) to this point'));
     if (!(in2D && h.tag === 'tgt')) d.append(makeSettingsButton('move cursor here', () => state.update({ 'tgt.cursor': c.ras.slice() }), 'the cursor (right sections) to this point'));
     else d.append(makeSettingsButton('move cursor here', () => { state.update({ 'tgt.cursor': c.ras.slice() }); hideBundleTooltip(true); }, 'the cursor of these sections to this point'));
   };
@@ -8339,6 +8395,7 @@ function updateProbeGap() {
 document.querySelectorAll('input[name="probe-scope"]').forEach(r => r.addEventListener('change', () => { if (r.checked) uiScope = r.value; }));
 document.querySelectorAll('input[name="probe-sel-mode"]').forEach(r => r.addEventListener('change', () => { if (r.checked) setSelMode(r.value); }));
 document.getElementById('probe-clear').addEventListener('click', clearProbeSelection);
+document.getElementById('probe-off').addEventListener('click', () => setProbeOn(false));
 function setSelMode(m) { selMode = m; showProbeRows(); if (gridIdx) showSelectionStats(...(_lastStats || [0, 0, false, false])); }
 // S / A / E: the mode, X: reset — with the mouse over the probe sections
 document.addEventListener('keydown', e => {
@@ -10662,6 +10719,44 @@ async function paintData(src) {
   _paintLoading = { src, p };
   try { return await p; } finally { if (_paintLoading && _paintLoading.p === p) _paintLoading = null; }
 }
+// SURFACE PAINT at a picked surface point (world mm; dir: the line of
+// sight, inward), as scene3d.js › paintSurface finds it — on the CPU,
+// nearest voxel (the shader blends): an intensity volume: its maximum from
+// 'out' mm in front of the surface to 'in' mm behind it, and where it lay
+// ({ value, depth } in its own units, mm along the line of sight; − in
+// front); a label volume: the first visible label inward ({ label, name }).
+// (The shader also stops where the line of sight re-enters tissue: not here.)
+// null: the rendered volume isn't painted (or its paint is still being read).
+function paintValueAt(ras, dir) {
+  const vol = activeVolume, pt = vol && vol.paint, c = paintCache;
+  if (!pt || !pt.src || !c || c.src !== pt.src || !c.tex || renderMode === 'none') return null;
+  const img = c.tex.image, data = img.data, nx = img.width, ny = img.height, nz = img.depth;
+  const v3 = new THREE.Vector3();
+  const at = d => {
+    v3.set(ras[0] + dir[0] * d, ras[1] + dir[1] * d, ras[2] + dir[2] * d).applyMatrix4(c.w2t);
+    const i = Math.floor(v3.x * nx), j = Math.floor(v3.y * ny), k = Math.floor(v3.z * nz);
+    return i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz ? null : data[i + nx * (j + ny * k)];
+  };
+  const st = Math.max(0.05, c.vox / 2), out = Math.max(0, +pt.out || 0), inn = Math.max(0, +pt.in || 0);
+  if (c.labels) {
+    const hidden = pt.src.hiddenLabels || new Set();
+    for (let d = 0; d <= inn + 1e-4; d += st) {
+      const v = Math.round(at(d) || 0);
+      if (v > 0 && !hidden.has(v)) return { src: pt.src, label: v, name: labelEntry(v, pt.src)[0] };
+    }
+    return { src: pt.src, label: null };
+  }
+  let m = -Infinity, where = 0;
+  for (let d = -out; d <= inn + 1e-4; d += st) { const v = at(d); if (v != null && v > m) { m = v; where = d; } }
+  return m === -Infinity ? { src: pt.src, value: null } : { src: pt.src, value: c.mn + m * (c.mx - c.mn), depth: where };
+}
+// the line of sight through a pixel of the 3D view (world, unit)
+function viewRayDir(clientX, clientY) {
+  const rect = threeCanvas.getBoundingClientRect();
+  const x = ((clientX - rect.left) / rect.width) * 2 - 1, y = -((clientY - rect.top) / rect.height) * 2 + 1;
+  const a = new THREE.Vector3(x, y, -1).unproject(camera), b = new THREE.Vector3(x, y, 1).unproject(camera);
+  return b.sub(a).normalize().toArray();
+}
 // a label volume's colours by label, its hidden labels (and 0) clear — rebuilt when they change
 function paintLutTex(c) {
   const src = c.src, map = labelMapOf(src) || new Map(), hidden = src.hiddenLabels || new Set();
@@ -12860,10 +12955,9 @@ markerTipEl.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch
 // filters, and "keep" to make those regular settings.
 function openMarkerCard(rec, index) {
   // Another file: the old file's temporary choices end. Same file: they
-  // carry over, following the new marker (its category is highlighted).
+  // carry over (a spotlight stays on its value).
   if (markerCard && markerCard.rec !== rec) closeMarkerCard(false);
   const ov = rec.overlay || (rec.overlay = { color_by: null, highlight: null, filters: [] });
-  if (ov.highlight) ov.highlight = { prop: ov.highlight.prop, value: rec.set.markers.values[ov.highlight.prop][index] };
   markerCard = { rec, index };
   buildMarkerGroup(rec);
   render3D();
@@ -12876,14 +12970,18 @@ function closeMarkerCard(rebuild = true) {
   if (rec.overlay) { rec.overlay = null; if (rebuild && rec.group) { buildMarkerGroup(rec); render3D(); registerMarkerItems(); } }
 }
 const renderMarkerCard = () => renderCtxMenu();
+// The marker's properties (in the menu, under its row): name, value; a
+// categorical value with the spotlight — the markers with that value as
+// they are, all others dimmed (click again: off; one at a time). Colouring
+// and filtering: the MARKERS tab. Long: the first 10, then 'more »'.
 function renderMarkerDetails(box) {
   const { rec, index } = markerCard, set = rec.set, ov = rec.overlay;
   const el = document.createElement('div');
   el.className = 'mt-card-in';
   box.appendChild(el);
-  const sub = document.createElement('div');
-  sub.className = 'mt-file'; sub.textContent = set.name;
-  el.appendChild(sub);
+  const MAX_PROPS = 10;   // (then 'more »': all — the menu scrolls)
+  const allProps = markerCard.allProps || set.props.size <= MAX_PROPS + 1;
+  let shownProps = 0;
 
   const table = document.createElement('div');
   table.className = 'mt-rows';
@@ -12891,9 +12989,11 @@ function renderMarkerDetails(box) {
   for (const p of set.props.values()) {
     const vals = set.markers.values[p.name];
     if (!vals) continue;
+    if (!allProps && shownProps >= MAX_PROPS) break;
+    shownProps++;
     const v = vals[index];
     const row = document.createElement('div');
-    row.className = 'mt-row' + (p.type === 'text' ? ' mt-text' : ' mt-act') + (ov.color_by === p.name ? ' mt-on' : '');
+    row.className = 'mt-row' + (p.type === 'text' ? ' mt-text' : '') + (ov.color_by === p.name ? ' mt-on' : '');
     const k = document.createElement('span'); k.className = 'mt-k'; k.textContent = p.name;
     const val = document.createElement('span'); val.className = 'mt-v';
     if (p.type === 'categorical' && v != null) {
@@ -12904,29 +13004,18 @@ function renderMarkerDetails(box) {
     }
     val.appendChild(document.createTextNode(markerValueText(p, v)));
     row.append(k, val);
-    if (p.type !== 'text') {
-      row.title = p.type === 'categorical'
-        ? 'color by ' + p.name + ' and highlight this value (click again: off)'
-        : 'color by ' + p.name + ' (click again: off)';
-      row.addEventListener('click', () => {
-        if (ov.color_by === p.name) { ov.color_by = null; ov.highlight = null; }
-        else { ov.color_by = p.name; ov.highlight = p.type === 'categorical' && v != null ? { prop: p.name, value: v } : null; }
+    if (p.type === 'categorical' && v != null) {
+      const on = !!ov.highlight && ov.highlight.prop === p.name && ov.highlight.value === v;
+      const lb = document.createElement('button');
+      lb.className = 'solo-btn' + (on ? ' on' : '');
+      lb.innerHTML = lampIconSVG(on);
+      lb.title = on ? 'all markers as they were' : 'spotlight: the markers with ' + p.name + ' = ' + markerValueText(p, v) + ', the others dimmed';
+      lb.addEventListener('click', ev => {
+        ev.stopPropagation();
+        ov.highlight = on ? null : { prop: p.name, value: v };
         buildMarkerGroup(rec); render3D(); renderMarkerCard();
       });
-      if (p.type === 'categorical' && v != null) {
-        const only = document.createElement('button');
-        const on = ov.filters.some(f => f.prop === p.name);
-        only.className = 'mt-only' + (on ? ' mt-on' : '');
-        only.textContent = 'only';
-        only.title = on ? 'show all values again' : 'show only markers with ' + p.name + ' = ' + markerValueText(p, v);
-        only.addEventListener('click', ev => {
-          ev.stopPropagation();
-          ov.filters = ov.filters.filter(f => f.prop !== p.name);
-          if (!on) ov.filters.push({ prop: p.name, values: new Set([v]) });
-          buildMarkerGroup(rec); render3D(); registerMarkerItems(); renderMarkerCard();
-        });
-        row.appendChild(only);
-      }
+      row.appendChild(lb);
     }
     table.appendChild(row);
     // A number the markers are colored by: colormap bar with this marker's place.
@@ -12948,6 +13037,13 @@ function renderMarkerDetails(box) {
     }
   }
   el.appendChild(table);
+  if (!allProps) {   // more: all of them
+    const more = document.createElement('button');
+    more.className = 'ctx-tablink'; more.textContent = 'more »';
+    more.title = 'all ' + set.props.size + ' properties';
+    more.addEventListener('click', e => { e.stopPropagation(); markerCard.allProps = true; renderMarkerCard(); });
+    el.appendChild(more);
+  }
 
   if (ov.color_by || ov.filters.length) {
     const foot = document.createElement('div');
@@ -13050,13 +13146,27 @@ var pick3D = null;   // the point last clicked in 3D: { h (what was there), ras,
 // A click: the point picked there, marked, with the point balloon — its
 // (i), or a second click on the same spot, opens the menu (a marker:
 // folded out). Empty space: the balloon goes.
+// "At last 3D click" open: it shows this point at once (no balloon); empty
+// space closes it. "At the cursor" open: closed, and the balloon as usual.
 function clickAt(clientX, clientY) {
-  if (_click3DClaim) { _click3DClaim(clientX, clientY); return; }   // (a tool takes the clicks: landmarks)
+  if (_click3DClaim) { if (ctxMenu) hideBundleTooltip(true); _click3DClaim(clientX, clientY); return; }   // (a tool takes the clicks: landmarks)
   const h = collectHits(clientX, clientY);
+  const unfold = h.marker ? ['markers', 'm:0'] : [];
+  if (ctxMenu && ctxMenu.hits.where !== '2d') {   // ("At last 3D click" open: it shows this point)
+    if (h.coord) {
+      pick3D = { h, ras: h.coord.ras.slice(), what: h.coord.what };
+      menuTo(h, unfold);
+      const label = balloonName3D(h);
+      if (label) showPointBalloon({ where: '3d', ras: pick3D.ras, hits: h, what: h.coord.what, unfold, click: { x: clientX, y: clientY }, label });
+      else hidePointBalloon();
+    } else { hideBundleTooltip(true); setMarkerHoverState(null); hidePointBalloon(); }
+    return;
+  }
+  if (ctxMenu) { hideBundleTooltip(true); setMarkerHoverState(null); }   // ("At the cursor": closed — the menus are independent)
   if (h.coord) {
     pick3D = { h, ras: h.coord.ras.slice(), what: h.coord.what };
-    showPointBalloon({ where: '3d', ras: pick3D.ras, hits: h, what: h.coord.what, unfold: h.marker ? ['markers', 'm:0'] : [], click: { x: clientX, y: clientY },
-                       label: h.marker && h.coord.what === 'marker' ? markerBalloonName(h.marker) : null });
+    const label = balloonName3D(h);
+    showPointBalloon({ where: '3d', ras: pick3D.ras, hits: h, what: h.coord.what, unfold, click: { x: clientX, y: clientY }, label });
   } else hidePointBalloon();
 }
 function menuAt3D(clientX, clientY) {
@@ -13111,21 +13221,24 @@ function showPointBalloon(b) {
   b.x = at.x; b.y = at.y; b.view = balloonView(b);
   const r = balloonViewRect(b);
   let dx = BALLOON_DX, dy = -BALLOON_DY;
+  // a section's name: where the hover tag shows it (below right of the mouse), so the
+  // name stays put when the click adds the box
+  if (b.where === '2d' && b.label) { dx = 14 + BALLOON_R - 2; dy = 14 + BALLOON_R - 4; }
   if (at.x + dx + BALLOON_R > r.right - 4) dx = -dx;
-  if (at.y + dy - BALLOON_R < r.top + 4) dy = -dy;
+  if (b.where !== '2d' || !b.label ? at.y + dy - BALLOON_R < r.top + 4 : at.y + dy + BALLOON_R > r.bottom - 4) dy = -dy;
   // a marker: its name in a rounded box (instead of the "i"), reaching away from the point
   const btn = balloonEl.querySelector('.pb-i');
   balloonEl.classList.toggle('pb-named', !!b.label);
   balloonEl.querySelector('.pb-label').textContent = b.label || '';
-  btn.style.width = '';
+  btn.style.width = ''; btn.style.left = '0px';   // (measured where it has room: an absolute box shrinks near the right edge)
   balloonEl.style.display = 'block';   // (to measure the box)
-  const W = b.label ? Math.max(2 * BALLOON_R, btn.offsetWidth) : 2 * BALLOON_R, HW = W / 2;
+  const W = b.label ? Math.max(2 * BALLOON_R, Math.ceil(btn.getBoundingClientRect().width) + 1) : 2 * BALLOON_R, HW = W / 2;   // (offsetWidth rounds down: the name would get its "…")
   if (b.label && dx > 0 && at.x + dx - BALLOON_R + W > r.right - 4) dx = -dx;
   const cx = at.x + dx + Math.sign(dx) * (HW - BALLOON_R), cy = at.y + dy;
   btn.style.left = (cx - HW) + 'px'; btn.style.top = (cy - BALLOON_R) + 'px';
   btn.style.width = W + 'px';
-  btn.dataset.tip = 'Open the ' + (b.where === '3d' ? 'line-of-sight' : 'what-is-here') + ' menu\nfor '
-    + (b.label ? 'marker ' + b.label + ' at ' : '') + 'point ' + b.ras.map(v => v.toFixed(1)).join(', ');
+  btn.dataset.tip = 'Open “' + (b.where === '3d' ? 'At last 3D click' : 'At the cursor') + '”\nfor '
+    + (b.label ? (b.marker || b.what === 'marker' ? 'marker ' : 'region ') + b.label + ' at ' : '') + 'point ' + b.ras.map(v => v.toFixed(1)).join(', ');
   // the outline: the circle, and the tail toward the point, ending BALLOON_GAP short of it
   const L = Math.hypot(dx, dy), ux = -dx / L, uy = -dy / L;              // circle → point
   const tx = at.x - ux * BALLOON_GAP, ty = at.y - uy * BALLOON_GAP;        // the tail's tip
@@ -13143,8 +13256,29 @@ function showPointBalloon(b) {
   for (const el of balloonEl.querySelectorAll('.pb-shape path')) el.setAttribute('d', d);
   balloonEl.style.display = 'block';
   _markBalloonAt = b.where === '3d' ? b.ras.slice() : null;
+  if (sectionOutlines) sectionOutlines.refreshNames();   // (the hover tag gives way to a name here)
   updatePickMark();
   if (!_balloonRaf) _balloonRaf = requestAnimationFrame(balloonWatch);
+}
+// the name in a 3D balloon: the marker or solid region clicked, or null (the (i))
+function balloonName3D(h) {
+  return h.marker && h.coord && h.coord.what === 'marker' ? markerBalloonName(h.marker)
+    : h.solidRegion != null && h.coord && h.coord.what === 'region' ? regionBalloonName(h.solidRegion) : null;
+}
+// a region's name in the balloon
+function regionBalloonName(v) {
+  const map = regionMapOf(endLabelSrc), e = map && map.get(v);
+  return e && e.name ? e.name : 'label ' + v;
+}
+// the region at a world point (the label volume in memory; shown or not, as the
+// sections' hover tag names it), or null
+function regionHereAny(ras) {
+  const ref = endLabelSrc;
+  if (!ref) return null;
+  const [x, y, z] = mat3mulVec(ref.invAb, ras).map(Math.round), [nx, ny, nz] = ref.shape;
+  if (x < 0 || y < 0 || z < 0 || x >= nx || y >= ny || z >= nz) return null;
+  const v = regionsOfRaw(ref, ref.raw[x + nx * (y + ny * z)]).find(v => v > 0);
+  return v == null ? null : v;
 }
 // a marker's name in the balloon (+ how many more are there)
 function markerBalloonName(m) {
@@ -13156,6 +13290,7 @@ function hidePointBalloon(keepMark = true) {
   if (!_balloon) return;
   _balloon = null;
   balloonEl.style.display = 'none';
+  if (sectionOutlines) sectionOutlines.refreshNames();
   if (_markBalloonAt) { _markBalloonAt = null; if (keepMark) updatePickMark(); }
 }
 // the point on the screen (client px), or null (out of sight)
@@ -13211,19 +13346,7 @@ function openBalloonMenu(b = _balloon) {
   showCtxMenu(collectHits2D(b.plane, b.tag, b.ras, b.x, b.y, cxy), { pinned: true, unfold: b.marker ? ['markers', 'm:0'] : [] });
 }
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && _balloon) hidePointBalloon(); });
-// A click (or tap) in a view — the 3D view or a section — closes the menu
-// (a press that drags doesn't: turning the view, panning). The click that
-// opens one runs after this.
-{
-  let at = null;
-  const inView = t => t === threeCanvas || (t && t.classList && t.classList.contains('slice-canvas'));
-  window.addEventListener('pointerdown', e => { at = inView(e.target) ? { x: e.clientX, y: e.clientY, menu: ctxMenu } : null; }, true);
-  window.addEventListener('pointerup', e => {
-    const a = at; at = null;
-    if (!a || !ctxMenu || ctxMenu !== a.menu || Math.hypot(e.clientX - a.x, e.clientY - a.y) > (e.pointerType === 'touch' ? 10 : 4)) return;
-    hideBundleTooltip(true); setMarkerHoverState(null);
-  }, true);
-}
+// (A click in a view while a menu is open: the menu shows that point — clickAt, and the sections' followMenu.)
 
 // ── Picking the brain (anatomy) in 3D ────────────────────
 // The glass brain has no geometry — the shader walks a ray through the
@@ -13690,6 +13813,8 @@ sectionOutlines = new SectionOutlines({
   // the hovered region outlined too: a region shown solid in 3D (a dimmed
   // one once clicked, see section-outlines.js) — the region probe on: any
   outlineHover: v => (probeOn && probeType === 'region') || !!(regionMeshes && regionMeshes.visible && regionMeshes.focused(v)),
+  // the name already in a section's balloon here: not again next to the mouse
+  nameShown: (tag, text) => !!(_balloon && _balloon.where === '2d' && _balloon.tag === tag && _balloon.label === text),
   // the region probe's regions (FROM in the probe sections, TO in the cursor sections)
   getOutlined: tag => { const R = probeOn && probeType === 'region' ? regionSet(tag) : []; return R.length ? new Map(R.map(v => [v, 'add'])) : null; },
   // over a marker: its name (+ how many more there)
@@ -14155,6 +14280,7 @@ resizeAll();
   });
   window.leftTabsChanged = show;
   window.openLeftTab = open;
+  window.openLeftTabAt = (page, titles) => { open(page); if (titles && titles.length) highlight(page, titles); else clearHighlight(); };   // (as a ☰ menu entry)
   buildClipPanel();
   for (const id of ['panel-content-probes', 'panel-content-probe', 'panel-content-3d', 'panel-content-2d', 'panel-content-tools'])
     for (const r of document.querySelectorAll('#' + id + ' input[type=range]')) if (!r.closest('#shader-rows')) scrubifyRange(r);

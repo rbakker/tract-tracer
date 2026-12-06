@@ -72,23 +72,25 @@ export class SectionOutlines {
   // section (the regions shown in 3D), or null
   // nameAt(tag, pk, x, y): a name for what else is at canvas point (x, y)
   // — a marker, say — shown instead of the region's, or null
+  // nameShown(tag, name): true — that name is shown already (a balloon): no tag
   // outlineHover(v): true — region v outlined when hovered (a dimmed
   // region in getFilled: once clicked as well)
   // getOutlined(tag): Map(label → 'add' | 'erase') — regions outlined in a
   // set's sections (the region probe's picks: solid, erased ones dashed), or null
-  constructor({ vr, getRef, colorOf, nameOf, getCursor, getFilled, nameAt, outlineHover, getOutlined, canvases }) {
+  constructor({ vr, getRef, colorOf, nameOf, getCursor, getFilled, nameAt, nameShown, outlineHover, getOutlined, canvases }) {
     this.vr = vr; this.getRef = getRef; this.colorOf = colorOf; this.nameAt = nameAt || null;
     this.outlineHover = outlineHover || (() => false);
     this.getOutlined = getOutlined || (() => null);
     this.getFilled = getFilled || (() => null);
     this.nameOf = nameOf || (v => 'label ' + v); this.getCursor = getCursor || (() => null);
     this.panels = new Map();
+    this.nameShown = nameShown || null;
     this.hover = { src: null, tgt: null };   // per set: { P, point, client } while the mouse is over a section
     this.pressed = { src: 0, tgt: 0 };       // per set: the region last clicked (outlined while hovered, even dimmed)
     this.tag = document.createElement('div');  // the hover name tag
     this.tag.className = 'section-outline-name';
     this.tag.style.cssText = 'position:fixed;z-index:61;pointer-events:none;display:none;white-space:nowrap;'
-      + 'color:#fff;font:600 11px/1.2 system-ui,sans-serif;'
+      + "color:#fff;font:600 11px/1.2 'JetBrains Mono',monospace;"   // (as the point balloon: I and l told apart)
       + 'text-shadow:-1px -1px 0 #000,1px -1px 0 #000,-1px 1px 0 #000,1px 1px 0 #000,0 0 3px #000;';
     document.body.appendChild(this.tag);
     this.queue = new Map();      // panel id → job (newest only)
@@ -355,8 +357,9 @@ export class SectionOutlines {
     }
     // the name next to the mouse (of a marker there, else of the region)
     const other = h && !this.quiet && this.nameAt ? this.nameAt(tag, h.P.pk, h.point[0], h.point[1]) : null;
-    if ((other || label) && !this.quiet) {
-      this.tag.textContent = other || this.nameOf(label);
+    const name = other || (label ? this.nameOf(label) : null);
+    if (name && !this.quiet && !(this.nameShown && this.nameShown(tag, name))) {   // (nameShown: in a balloon there already)
+      this.tag.textContent = name;
       this.tag.style.left = (h.client[0] + 14) + 'px';
       this.tag.style.top = (h.client[1] + 14) + 'px';
       this.tag.style.display = '';
@@ -394,6 +397,8 @@ export class SectionOutlines {
   }
 
   // No name tag while true (a menu is open over the sections).
+  // the name tags anew (what nameShown says may have changed)
+  refreshNames() { for (const t of ['src', 'tgt']) if (this.hover[t]) this._showSide(t); }
   setQuiet(q) { this.quiet = !!q; if (q) { this.tag.style.display = 'none'; this.tagSide = null; } }
 
   // For a screenshot: what this section shows of the regions now (the
