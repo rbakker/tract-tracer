@@ -67,6 +67,42 @@ body.left-folded #rail{display:none;}   /* folded: the rail goes too; ☰ brings
 .lp-body .dt-toolbar{position:sticky;top:0;z-index:1;background:var(--panel);}
 .lp-empty{padding:18px 16px;display:flex;flex-direction:column;gap:12px;color:var(--text);font-size:10px;line-height:1.6;letter-spacing:0.02em;}
 .lp-empty p{margin:0;}
+/* the (i) tab: the loaded packages' sources, licenses and how to cite them —
+   quiet: one text colour, plain headings, links in the accent colour */
+.rail-tab.rail-info{padding:9px 0;}
+.rail-tab.rail-info svg{width:8px;height:15px;display:block;}
+.info-pane{padding:6px 14px 14px;color:var(--text);font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:12px;line-height:1.55;}
+.info-pkg{padding:8px 0 14px;border-bottom:1px solid var(--border);}
+.info-pkg:last-child{border-bottom:none;}
+.info-title{color:var(--bright);font-size:16px;font-weight:600;line-height:1.3;margin:2px 0 10px;}
+.info-lead p{color:var(--bright);font-size:13px;line-height:1.5;}
+.info-explore{margin:4px 0 14px;padding:7px 10px;background:rgba(155,187,255,0.07);border-left:2px solid var(--accent);border-radius:0 3px 3px 0;}
+.info-go{color:var(--accent);cursor:pointer;padding:3px 0 3px 14px;text-indent:-14px;}
+.info-go::before{content:'→ ';display:inline-block;width:14px;text-indent:0;}
+.info-go:hover{color:var(--bright);}
+.info-go.off{color:var(--text);cursor:default;}
+.info-md p{margin:0 0 8px;}
+.info-md h3,.info-md h4,.info-md h5,.info-md h6{color:var(--bright);font-size:12px;font-weight:600;margin:12px 0 4px;}
+.info-md ul,.info-md ol{margin:0 0 8px;padding-left:18px;}
+.info-md li{margin:1px 0;}
+.info-md code{font-family:'JetBrains Mono',monospace;font-size:11px;background:rgba(255,255,255,0.06);padding:0 3px;border-radius:2px;}
+.info-md pre{font-family:'JetBrains Mono',monospace;font-size:10px;background:rgba(255,255,255,0.05);padding:6px 8px;overflow-x:auto;margin:0 0 8px;}
+.info-md blockquote{margin:0 0 8px;padding-left:8px;border-left:2px solid var(--border);color:var(--dim);}
+.info-head{color:var(--bright);font-weight:600;margin:12px 0 3px;}
+.info-item{margin:1px 0;overflow-wrap:anywhere;}
+.info-item .info-note,.info-res .info-note{opacity:0.6;}
+.info-pane a{color:var(--accent);text-decoration:none;}
+.info-pane a:hover{text-decoration:underline;}
+.info-cite{background:rgba(255,255,255,0.05);padding:6px 8px;border-radius:3px;user-select:text;overflow-wrap:anywhere;}
+.info-copy{float:right;margin:-2px -3px 2px 8px;background:none;border:1px solid var(--border);border-radius:2px;color:var(--text);
+  font-family:inherit;font-size:10px;padding:1px 6px;cursor:pointer;}
+.info-copy:hover{color:var(--bright);border-color:var(--accent);}
+.info-fold{color:var(--text);cursor:pointer;margin:14px 0 0;font-weight:600;}
+.info-fold:hover{color:var(--bright);}
+.info-folded{padding:2px 0 0 10px;border-left:1px solid var(--border);margin-top:4px;}
+.info-sub{color:var(--bright);font-weight:600;margin:16px 0 0;}
+.info-res{margin:8px 0 0;overflow-wrap:anywhere;}
+.info-inner{padding-left:10px;}
 .lp-empty b{color:var(--bright);font-weight:500;}
 .lp-empty .lp-load{align-self:flex-start;background:rgba(74,170,255,0.08);border:1px solid var(--accent);color:var(--accent);
   font-family:inherit;font-size:10px;letter-spacing:0.12em;padding:6px 16px;cursor:pointer;}
@@ -369,8 +405,24 @@ body.left-folded #rail{display:none;}   /* folded: the rail goes too; ☰ brings
 .dt-filter-values{display:flex;flex-wrap:wrap;gap:1px 10px;padding-left:4px;}
 .dt-filter-scroll{max-height:96px;overflow-y:auto;}
 .dt-filter-value{display:flex;align-items:center;gap:4px;font-size:9px;color:var(--text);cursor:pointer;white-space:nowrap;}
-.dt-filter-value.dt-filter-empty{opacity:0.4;}   /* (none pass the other conditions) */
+.dt-filter-value.dt-filter-empty{opacity:0.4;}
+.dt-rgroup{padding:0 4px 3px;}
+.dt-hit{color:var(--bright);background:rgba(155,187,255,0.28);border-radius:2px;}   /* the search, in a name */
+.dt-more{cursor:pointer;}
+.dt-sides{display:inline-flex;gap:2px;margin-left:auto;flex:none;}
+.dt-side{display:inline-block;width:13px;text-align:center;font-size:9px;line-height:13px;border:1px solid var(--border);border-radius:2px;color:var(--dim);cursor:pointer;}
+.dt-side.on{color:var(--bright);border-color:var(--accent);background:rgba(155,187,255,0.18);}
+.dt-side.none{border-color:transparent;cursor:default;}
+.dt-side:not(.none):hover{color:var(--bright);}
+.dt-more-link{color:var(--accent);font-size:10px;}
+.dt-more:hover .dt-more-link{color:var(--bright);}   /* (none pass the other conditions) */
 .dt-filter-swatch{width:8px;height:8px;border-radius:2px;flex:none;}
+/* SEARCH: a long list's search box (regions, bundles, markers) */
+.dt-search{display:flex;align-items:center;gap:6px;padding:2px 4px 3px 4px;}
+.dt-search input{flex:1;min-width:0;background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:2px;
+  color:var(--bright);font:inherit;font-size:10px;padding:2px 6px;outline:none;}
+.dt-search input:focus{border-color:var(--accent);}
+.dt-search .dt-search-n{color:var(--dim);font-size:9px;white-space:nowrap;}
 .hover-tip{position:absolute;display:none;z-index:61;background:var(--panel);
   border:1px solid var(--border);border-radius:2px;box-shadow:0 2px 12px rgba(0,0,0,0.65);
   color:var(--text);font-size:10px;letter-spacing:0.03em;}
@@ -577,7 +629,14 @@ button.dt-menu-btn:hover{color:var(--accent);}
 .an-sec{border-bottom:1px solid rgba(255,255,255,0.06);}
 .an-head{cursor:default;}
 .an-body{padding:5px 8px 8px;display:flex;flex-direction:column;gap:4px;}
-.an-select{width:100%;}
+.an-head{display:flex;align-items:center;gap:8px;}
+.an-head .dt-label{flex:1 1 auto;}
+/* select…: a button-sized native <select>, invisible over its label — a click opens the volume list */
+.an-pick{position:relative;flex:none;display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:3px;
+  padding:1px 8px;font-size:10px;letter-spacing:0.04em;color:var(--text);text-transform:none;cursor:pointer;}
+.an-pick:hover,.an-pick:focus-within{color:var(--bright);border-color:var(--accent);}
+.an-pick select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:12px;}
+.an-none{color:var(--dim);font-size:10px;padding:2px 0 2px 14px;}
 .an-settings{padding:2px 0 0 12px;border:none;background:none;}
 .an-name{padding:2px 0;gap:6px;flex-basis:100%;min-width:0;max-width:100%;box-sizing:border-box;}   /* (long names: the label shortens, the ⓘ stays) */
 .an-name > :not(.dt-label){flex:none;}
@@ -876,6 +935,7 @@ input[type=file]{display:none;}
 <!-- LEFT RAIL: one tab per page of the left column (see section 11b) -->
 <div id="rail">
   <button class="rail-fold rail-fold-top" title="fold the column (back via ☰)">‹</button>
+  <div class="rail-tab short rail-info" role="button" tabindex="0" data-page="info" data-tip="about the loaded data: its sources, licenses and how to cite it" style="display:none"><svg viewBox="4.7 0 7.8 16" aria-hidden="true" fill="currentColor"><circle cx="10.1" cy="2.6" r="2"/><path d="M5.3 6.4L10.6 5.9L8.3 12.6C8.1 13.2 8.6 13.3 9.7 12.3L10.4 13C8.7 14.9 7.3 15.5 6.2 15.3C5.2 15.1 5 14.3 5.4 13.1L7.1 8.1C7.3 7.5 6.9 7.3 5.2 7.4Z"/></svg></div>
   <div class="rail-tab" role="button" tabindex="0" data-page="anatomy"><span>Anatomy</span></div>
   <div class="rail-tab" role="button" tabindex="0" data-page="streamlines"><span>Tracts</span></div>
   <div class="rail-tab on" role="button" tabindex="0" data-page="probe"><span>Probe</span></div>
@@ -938,6 +998,7 @@ input[type=file]{display:none;}
     <div id="main-menu" role="menu">
       <button class="mm-load" data-act="load">Load…</button>
       <!-- a tab, and under it its popular parts: opens the tab and marks those sections (data-sec: their titles, |-separated) -->
+      <button data-page="info" class="mm-info" style="display:none">About the data</button>
       <button data-page="anatomy">Anatomy</button>
       <button class="mm-sub" data-page="anatomy" data-sec="Image volume">Image volume</button>
       <button class="mm-sub" data-page="anatomy" data-sec="Parcellation|Segmentation">Parcellation &amp; segmentation</button>
@@ -1496,7 +1557,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-12-06e');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-10f');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -1535,7 +1596,7 @@ import { RegionMeshes } from './js/region-meshes.js';
 import { VolumeSurfaces } from './js/volume-surfaces.js';
 import { resolveMarkerStyle, resolveLinkStyle, markerFilterMask, sizeSpec, propertyRange, MARKER_SHAPES, markerSpots, markerInstances, mergeCut, AGGREGATE_MODES } from './js/markers-io.js';
 import { placeInRegions } from './js/region-place.js';
-import { readPackage, pointSet, pointTables, regionTables, regionLut, treeFromNames, attributionOf, compareSpaces } from './js/graph-io.js';
+import { readPackage, pointSet, pointTables, regionTables, regionLut, treeFromNames, sideOfName, attributionOf, compareSpaces } from './js/graph-io.js';
 import { makeMarkerGroup, setMarkerDisplay, setMarkerHover, disposeMarkerGroup, markerBoundingSphere } from './js/markers-render.js';
 
 // ?timing in the page URL: logs to the browser console where the time of
@@ -2190,7 +2251,7 @@ function drawMarkers2D(cvs, planeKey, cursor, tag) {
   const list = [];   // [d, x, y, size px, r, g, b, alpha, shape, count, hovered]
   forEachMarker2D(cvs, planeKey, cursor, tag, (rec, j, I, rows, d, x, y, sz, alpha) => {
     const hov = !!(markerHover && markerHover.rec === rec && [...I.members[j]].some(t => rows[t] === markerHover.index));
-    list.push([d, x, y, sz, I.color[3 * j], I.color[3 * j + 1], I.color[3 * j + 2], alpha, I.shape[j], I.count[j], hov]);
+    list.push([d, x, y, sz, I.color[3 * j], I.color[3 * j + 1], I.color[3 * j + 2], alpha, I.shape[j], I.dim[j] ? 1 : I.count[j], hov]);   // (dimmed ones: no count — the counts are the spotlight's)
   });
   if (!list.length) return;
   list.sort((a, b) => (a[0] >= 0) - (b[0] >= 0) || Math.abs(b[0]) - Math.abs(a[0]));   // (far half first; within a half, farthest first)
@@ -5181,14 +5242,45 @@ function meshFileMismatch(vol, meta) {
 // volume in memory and its lookup table is attached, its regions go into
 // 3D (filled in the sections too) — true: all; a list: region values,
 // region names, or groups of its hierarchy (all their regions). Once.
+// OPACITY from the region table (style.opacity_column), per region value:
+// a region without a value of its own takes its nearest group's; none: 0.
+// 0: off · above 0, below 0.9: glass · 0.9 and up: solid. null: no column.
+const OPACITY_SOLID = 0.9;
+function regionOpacities(vol) {
+  const { t, style } = regionTableOf(vol), col = style.opacity_column, tree = vol.lut && vol.lut.tree;
+  if (!col || !t || !tree) return null;
+  if (!t.col.has(col)) { console.warn('region table style "opacity_column": no column "' + col + '"'); return null; }
+  const vs = t.col.get(col);
+  const own = nd => { const x = nd.row >= 0 ? vs[nd.row] : null; const n = x == null || x === '' ? NaN : +x; return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : null; };
+  const out = new Map();
+  for (const nd of tree.nodes) {
+    if (nd.index == null) continue;
+    let o = own(nd), p = nd.parent;
+    while (o == null && p >= 0) { o = own(tree.nodes[p]); p = tree.nodes[p].parent; }
+    out.set(nd.index, o ?? 0);
+  }
+  return out;
+}
 function applyStartRegions() {
   const ref = endLabelSrc, vol = ref && ref.vol;
   if (!vol || !vol.startRegions || !vol._startReady || vol._startDone || !regionMeshes || regionMeshes.ref !== ref) return;
   vol._startDone = true;
   const info = labelInfoOf(vol), vals = info && info.values;
   if (!vals || !vals.length) return;
-  const spec = vol.startRegions;
+  const spec = vol.startRegions, ops = regionOpacities(vol);
   let want = vals;
+  if (ops) {   // the region table says it: shown (glass or solid) from the start
+    want = vals.filter(v => (ops.get(v) || 0) > 0);
+    regionMeshes.setMembers(want, true);
+    regionMeshes.setFocus(want.filter(v => ops.get(v) < OPACITY_SOLID), false);   // (glass: one update)
+    if (want.length && want.length < vals.length) vol._startShow = new Set(want);   // (the list opens on them: buildLabelTreeRows)
+    console.info('region table "' + (vol.lut.graph.table) + '": ' + want.length + ' of ' + vals.length + ' regions shown from the start (' + want.filter(v => ops.get(v) >= OPACITY_SOLID).length + ' solid)');
+    return;
+  }
+  if (Array.isArray(spec)) {   // (a list of regions: no longer — the region table's opacity_column says it)
+    console.warn('datapackage.json "visible" on "' + vol.label + '": a list of regions is no longer read — give the region table an opacity column (style.opacity_column); only true / false here');
+    return;
+  }
   if (spec !== true) {
     const present = new Set(vals), out = new Set(), map = labelMapOf(vol), tree = labelTreeOf(vol);
     const leaves = nd => { const o = []; if (nd.index != null && present.has(nd.index)) o.push(nd.index); for (const c of nd.children || []) o.push(...leaves(c)); return o; };
@@ -5927,13 +6019,32 @@ function applyView(v, { animate = true } = {}) {
 //      of the largest volume's — a single bundle passes, a failed run's
 //      stub doesn't): the tightest volume holding ≥95% of its
 //      points (the brain, rather than the whole head; an ROI never holds
-//      them), else the tractogram itself;
+//      them) — but at least half the largest's size (a high-resolution
+//      cutout around subcortical streamlines isn't the scene) — else
+//      the tractogram itself;
 //   4. the largest volume; 5. the tractogram; 6. the markers.
 // Volumes are compared by their cropped boxes (see cropToContent). The
 // camera is re-framed only when this outcome changes: switching the shown
 // volume, or adding streamlines to the loaded ones, keeps the view.
 let manifestView = null;   // top-level "view" of the last manifest, parsed
 let _tractBox = null;      // { min, max, sample: Float32Array } (finishTrckLoad)
+// The streamlines' box and a sample of their points (≤ 20k), for the
+// scene's reference (recomputeView) — of the bundles that are, or were,
+// switched on: a bundle that starts off (read only because something had
+// to be: "visible": false everywhere) doesn't frame the scene.
+function updateTractBox() {
+  const lines = trckParents.filter(p => !p.pending && !p.startOff).flatMap(p => p.streamlines || []);
+  let n = 0; for (const t of lines) n += t.length / 3;
+  if (!n) { _tractBox = null; return; }
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+  const stride = Math.max(1, Math.floor(n / 20000)), sample = new Float32Array(Math.ceil(n / stride) * 3 + 3);
+  let o = 0, k = 0;
+  for (const t of lines) for (let i = 0; i < t.length; i += 3, k++) {
+    for (let c = 0; c < 3; c++) { const v = +t[i + c]; if (v < min[c]) min[c] = v; if (v > max[c]) max[c] = v; }
+    if (k % stride === 0) { sample[o++] = +t[i]; sample[o++] = +t[i + 1]; sample[o++] = +t[i + 2]; }
+  }
+  _tractBox = { min, max, sample: sample.subarray(0, o) };
+}
 let _viewKey = null;       // the auto view last framed
 const boxDiag = b => Math.hypot(b.max[0] - b.min[0], b.max[1] - b.min[1], b.max[2] - b.min[2]);
 const boxView = b => ({ center: [0, 1, 2].map(i => (b.min[i] + b.max[i]) / 2), radius: boxDiag(b) / 2 });
@@ -5965,7 +6076,11 @@ function autoView() {
   const largest = vols.reduce((a, v) => !a || boxDiag(v.box) > boxDiag(a.box) ? v : a, null);
   const tb = _tractBox;
   if (tb && (!largest || boxDiag(tb) >= boxDiag(largest.box) / 5)) {
-    const holding = vols.filter(v => fractionInside(tb.sample, v.box) >= 0.95).sort((a, b) => boxDiag(a.box) - boxDiag(b.box));
+    // (not a cutout: a volume less than half the largest's size — a high-resolution
+    // block around the streamlines; the choice doesn't depend on the volume shown,
+    // so switching volumes keeps the view)
+    const holding = vols.filter(v => (!largest || boxDiag(v.box) >= boxDiag(largest.box) / 2) && fractionInside(tb.sample, v.box) >= 0.95)
+      .sort((a, b) => boxDiag(a.box) - boxDiag(b.box));
     if (holding.length) return { ...boxView(holding[0].box), source: 'volume ' + holding[0].label + ' (holds the streamlines)' };
     return { ...boxView(tb), source: 'streamlines' };
   }
@@ -6380,6 +6495,7 @@ function applyActiveVolumeDisplay() {
 // them (Label mode). activeAsAnatomy: how the active volume was chosen.
 let _showAsAnatomy = false, activeAsAnatomy = false;
 let _keepCursor = false;   // (another frame of the same volume: the cursor stays)
+let _anatShown = false;    // (a volume was shown before: switching keeps the place, see loadAnat)
 async function loadAnat(f){
   const dzAnatP = document.getElementById('dz-anat-status');
   if (dzAnatP) { dzAnatP.textContent = 'loading…'; dzAnatP.className = 'is-loading'; }
@@ -6443,7 +6559,20 @@ async function loadAnat(f){
     return dom >= 0 ? N / 2 : N / 2 - 1; // higher index is more RAS when dom > 0
   };
   const probeCenter = mat3mulVec(Ab, [midIndex(0), midIndex(1), midIndex(2)]);
-  if (!_keepCursor) for (const k of ['sag','cor','axi']) {
+  // Switching to another volume (comparing two): the cursor and the
+  // sections stay where they are, when that place is in the new volume
+  // too; else (or the first volume) they go to its centre.
+  const keepPlace = _keepCursor || (_anatShown && (() => {
+    const c = state.get('src.cursor');
+    if (!c || !c.every(Number.isFinite)) return false;
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (const i of [0, shape[0] - 1]) for (const j of [0, shape[1] - 1]) for (const k of [0, shape[2] - 1]) {
+      const w = mat3mulVec(Ab, [i, j, k]);
+      for (let a = 0; a < 3; a++) { lo[a] = Math.min(lo[a], w[a]); hi[a] = Math.max(hi[a], w[a]); }
+    }
+    return c.every((v, a) => v >= lo[a] && v <= hi[a]);
+  })());
+  if (!keepPlace) for (const k of ['sag','cor','axi']) {
 	state.set('src.view.'+k,probeCenter), 
 	state.set('tgt.view.'+k,probeCenter)
   }
@@ -6454,14 +6583,16 @@ async function loadAnat(f){
   buildGlassBrainLocal(anat);
   applyActiveMask();               // this volume's mask, if it has one
   _ov2dKey = null; updateOverlay2D();   // (the overlay in the sections: on this grid)
-  // The view: only re-framed when the scene's reference changes (a new
-  // volume may become it; switching to an already-listed one doesn't).
-  recomputeView();
+  // The view: framed by the first volume shown; switching to another one
+  // (to compare them) keeps the view as it is — also when that volume's
+  // box is first known now and changes the scene's reference.
+  recomputeView({ reframe: !_anatShown });
   updateProbeRadiusRange(false); // rescale RADIUS slider to this anatomy's size; don't disturb current value/mode
   anatHeaderReady = true;
   checkShowHud();
   resizeAll();
-  if (!_keepCursor) state.update({ 'src.cursor':probeCenter, 'tgt.cursor':probeCenter });
+  if (!keepPlace) state.update({ 'src.cursor':probeCenter, 'tgt.cursor':probeCenter });
+  _anatShown = true;
   updateSlicesA(); updateSlicesB();   // (now: an update made while a load runs draws nothing — the sections' index labels were stale)
   registerVolumeItems();
   setProgress('');
@@ -6728,12 +6859,19 @@ function registerTrxFields(p, parsed) {
                            parsed: f.parsed, parsedFull: f.parsed, parsedEvery: p.every || 1, status: 'pending', reason: null, parent: null });
   }
 }
+// A streamline file's identity: its path in the drop (lh/BA04_ic.tck.dqz and
+// rh/BA04_ic.tck.dqz are two files), else its name.
+const sourceKey = p => p.file ? pathOf(p.file) || p.name : p.name;
 const sourceOf = (entry, parsed, every) => ({
   name: entry.file.name, label: entry.name || stripPathExt(entry.file.name),
   color: entry.color || null, header: parsed ? parsed.header : { loaded: 'not yet — read when switched on' },
   uuid: parsed ? parsed.header._dqz?.uuid ?? null : null, streamlines: parsed ? parsed.streamlines : [],
   file: entry.file, pending: !parsed, every: every || 1, total: parsed ? parsed.total ?? parsed.streamlines.length : null,
   firstStreamline: 0,
+  // "visible": false — starts off, also when read anyway (the one read so there is a tractogram)
+  startOff: entry.visible === false,
+  // its row in a bundle table (bundle-io bundleTablesOf): { column: value }, the table; dim: starts dimmed
+  row: entry.row || null, btab: entry.btab || null, dim: !!entry.dim,
   // the manifest's filter_by / color_by, applied once its data fields are attached (applyManifestFieldSettings)
   fieldSettings: entry.filterBy || entry.colorBy ? { filterBy: entry.filterBy || [], colorBy: entry.colorBy || null, done: false } : null });
 
@@ -6761,8 +6899,8 @@ function rebuildTractArrays(manifest) {
 // (mode 'replace') or appended to it (mode 'add'). descriptor: the
 // { manifest, entries } shape resolveBundleColors returns — entries[i] =
 // { file, color ('#rrggbb' or null), name, visible }. An entry with
-// visible false starts off and is read only when switched on (one is
-// always read, so there is something to show).
+// visible false starts off and is read only when switched on (when all
+// are off, the first is read anyway — there is a tractogram — but stays off).
 async function loadTrckBundle(descriptor, mode = 'replace'){
   const { entries } = descriptor;
   const add = mode === 'add' && trckParents.length > 0;
@@ -6793,7 +6931,7 @@ async function loadTrckBundle(descriptor, mode = 'replace'){
   }
   if (!add) {
     groups = []; // nothing to carry over
-    groupChainUser = null; groupColorPerUser = null; groupNodeStates.clear();
+    groupChainUser = null; groupColorPerUser = null; groupNodeStates.clear(); _btGroupUser = _btFlatUser = undefined;
     // Data files of the replaced streamlines go with them.
     const old = new Set(trckParents);
     dqzChildRecords = dqzChildRecords.filter(r => !(r.parent && old.has(r.parent)));
@@ -6869,6 +7007,12 @@ function groupVariables() {
       if (!v.bySource.has(p)) v.bySource.set(p, r);
     }
   }
+  // a BUNDLE TABLE (bundle-io bundleTablesOf): its columns, one value per file
+  const bt = bundleTableOf();
+  if (bt) {
+    for (const c of bundleGroupCols(bt)) vars.set('t:' + c, { key: 't:' + c, label: c, bySource: new Map() });
+    if (bundleFlatCol(bt)) vars.set('flat', { key: 'flat', label: bundleFlatCol(bt), bySource: new Map() });
+  }
   // the bundle field by its name ("FOD filter"); "bundle" when the files name it differently
   const b = vars.get('bundle');
   if (b) { const names = new Set([...b.bySource.values()].map(fieldName)); b.label = names.size === 1 ? [...names][0] : 'bundle'; }
@@ -6878,15 +7022,128 @@ function distinctCodes(rec) {
   if (rec._nCodes === undefined) rec._nCodes = new Set(rec.parsed.codes).size;
   return rec._nCodes;
 }
+// ── A BUNDLE TABLE's grouping (bundle-io bundleTablesOf; the tracts' GROUP·BY
+// and FLATTEN·BY, as a region table's): the table of the loaded tractograms
+// (the first that has one); the columns to group by — a few distinct values
+// (2–40), and style.group_by whatever its count; the column to group by —
+// the user's, else style.group_by; the column to flatten by — the user's,
+// else style.flatten_by — a column of the primary key, the rows differing
+// only in it one row (a pathway), a switch per value (L R).
+let _btGroupUser, _btFlatUser;   // (undefined: the table's style)
+const bundleTableOf = () => { const p = trckParents.find(x => x.btab); return p ? p.btab : null; };
+function bundleGroupCols(bt) {
+  const n = trckParents.filter(p => p.btab === bt).length;
+  return bt.cols.filter(c => c !== bt.tractCol && c !== bt.style.name_column && c !== bt.style.color_column && c !== bt.style.opacity_column && c !== bundleFlatCol(bt))
+    .filter(c => { const k = bt.order[c].length; return c === bt.style.group_by || c === _btGroupUser || (k >= 2 && k <= 40 && k < n); });
+}
+function bundleGroupCol(bt) {
+  const g = _btGroupUser !== undefined ? (_btGroupUser && _btGroupUser.startsWith('t:') ? _btGroupUser.slice(2) : null) : bt.style.group_by;
+  const col = Array.isArray(g) ? g[0] : g;
+  return col && bt.cols.includes(col) && col !== bundleFlatCol(bt) ? col : null;
+}
+// The GROUP·BY level in use: the user's choice ('t:<column>', 'f:<field>', '' none),
+// else the bundle table's style.group_by, else none.
+function tractGroupKey(vars) {
+  if (_btGroupUser !== undefined) return _btGroupUser && vars.has(_btGroupUser) && _btGroupUser !== 'file' && _btGroupUser !== 'bundle' && _btGroupUser !== 'flat' ? _btGroupUser : null;
+  const bt = bundleTableOf(), g = bt && bundleGroupCol(bt);
+  return g && vars.has('t:' + g) ? 't:' + g : null;
+}
+// FLATTEN·BY: a key column with at most FLATTEN_MAX values (a switch each, on one row)
+const FLATTEN_MAX = 6;
+const bundleFlatCols = bt => (bt.pk.length > 1 ? bt.pk.filter(c => bt.order[c] && bt.order[c].length <= FLATTEN_MAX) : []);
+function bundleFlatCol(bt) {
+  const f = _btFlatUser !== undefined ? _btFlatUser : bt.style.flatten_by;
+  if (f && _btFlatUser === undefined && !bundleFlatCols(bt).includes(f) && !bt._fbNoted) {
+    bt._fbNoted = true;
+    console.warn('bundle table style "flatten_by": "' + f + '" is not a column of the primary key with at most ' + FLATTEN_MAX + ' values — not flattened');
+  }
+  return f && bundleFlatCols(bt).includes(f) ? f : null;
+}
+// A group's name: the value, with its full name — the table's own (a column
+// "<col>_name": "BA4 · primary motor cortex"), else the region of that
+// acronym in a loaded region table ("DN · Dentate nucleus"), else the value.
+function bundleValueLabel(bt, row, col) {
+  const v = String(row[col]).trim(), own = row[col + '_name'];
+  if (own != null && String(own).trim()) return String(own).trim();
+  if (col === bt.sideCol && sideToken(v)) return SIDE_NAMES[sideToken(v)];   // (L → Left, as a region list's)
+  const nm = regionNameOfKey(v);
+  return nm && nm !== v ? v + ' · ' + nm : v;
+}
+let _regionNames = null;   // (acronym → name, from the loaded region tables)
+function regionNameOfKey(key) {
+  const sig = luts.filter(l => l.graph).map(l => l.name).join('|');
+  if (!_regionNames || _regionNames.sig !== sig) {
+    const m = new Map();
+    for (const l of luts) {
+      if (!l.graph) continue;
+      const t = l.graph.pkg.tables.get(l.graph.table);
+      if (!t || !t.primaryKey || !t.primaryKey.length) continue;
+      const kc = t.col.get(t.primaryKey[0]), nc = t.col.get((t.style && t.style.name_column) || 'name');
+      if (!kc || !nc) continue;
+      for (let i = 0; i < t.n; i++) if (kc[i] != null && nc[i] != null && !m.has(String(kc[i]))) m.set(String(kc[i]), String(nc[i]));
+    }
+    _regionNames = { sig, m };
+  }
+  return _regionNames.m.get(key) || null;
+}
+// a pathway (the row less its flatten column): its key, and its name
+const bundleFlatKey = (bt, row, fc) => bt.pk.filter(c => c !== fc).map(c => String(row[c] ?? '')).join('\u0001');
+// A GROUP·BY / FLATTEN·BY change: regrouped — or, past the row limit, undone.
+function applyTractGrouping(set, undo) {
+  set(); groupNodeStates.clear();
+  const wasBundle = isBundle;
+  if (!regroupStreamlines()) { undo(); regroupStreamlines(); registerTrckItem(); return; }
+  if (isBundle !== wasBundle) applyColorDefaultsForLoad();
+  resetProbeSelection();
+  registerTrckItem();
+  updateProbe();
+}
+// GROUP·BY [a bundle-table column, or a categorical per-streamline field] ·
+// FLATTEN·BY [a key column of the bundle table] · colour by group — as a
+// region list's (they replace HIERARCHY »)
+function buildTractGroupControls(el) {
+  const vars = groupVariables(), bt = bundleTableOf();
+  const opts = [...vars.values()].filter(v => v.key.startsWith('t:') || v.key.startsWith('f:'))
+    .map(v => [v.key, v.key.startsWith('t:') ? v.label : v.label + ' (per streamline)']);
+  if (!opts.length && !(bt && bundleFlatCols(bt).length)) return;
+  const cur = tractGroupKey(vars) || '';
+  const gr = makeChoiceRow('GROUP·BY', [['', '---'], ...opts], cur, v => {
+    const prev = _btGroupUser, prevC = groupColorPerUser;
+    applyTractGrouping(() => { _btGroupUser = v || ''; if (groupColorPerUser && /^[tf]:/.test(groupColorPerUser)) groupColorPerUser = v || null; }, () => { _btGroupUser = prev; groupColorPerUser = prevC; });
+  });
+  gr.classList.add('dt-rgroup');
+  attachTip(gr, 'The bundles as one row per value — of a column of ' + (bt ? bt.title || 'the bundle table' : 'a bundle table')
+    + ' (whole bundles), or of a categorical per-streamline field (each bundle split by it). Each row switches its streamlines. ---: one list.');
+  el.appendChild(gr);
+  if (cur) {
+    const cb = document.createElement('label'); cb.className = 'dt-filter-value dt-rgroup';
+    const i = document.createElement('input'); i.type = 'checkbox'; i.className = 'dt-check'; i.checked = groupColorPerUser === cur;
+    i.addEventListener('change', () => setGroupChain(groupChainUser, i.checked ? cur : null));
+    const t = document.createElement('span'); t.textContent = 'colour by group';
+    cb.append(i, t);
+    attachTip(cb, 'One colour per group (per value of ' + (vars.get(cur) ? vars.get(cur).label : 'the grouping') + '), over the bundles\' own colours');
+    el.appendChild(cb);
+  }
+  if (!bt) return;
+  const fcols = bundleFlatCols(bt);
+  if (fcols.length) {
+    const fr = makeChoiceRow('FLATTEN·BY', [['', '---'], ...fcols.map(c => [c, c])], bundleFlatCol(bt) || '', v => {
+      const prev = _btFlatUser;
+      applyTractGrouping(() => { _btFlatUser = v || null; }, () => { _btFlatUser = prev; });
+    });
+    fr.classList.add('dt-rgroup');
+    attachTip(fr, 'One row for the bundles that differ only in this column (as left / right), with a switch per value. ---: a row per bundle.');
+    el.appendChild(fr);
+  }
+}
 // The chain in use: the user's (less what is gone; "file" kept in when
 // there are several files), else file (several files) › bundle (if any).
 function effectiveGroupChain(vars) {
-  let chain;
-  if (groupChainUser) {
-    chain = groupChainUser.filter(k => vars.has(k));
-    if (vars.has('file') && !chain.includes('file')) chain.push('file');
-  } else chain = ['file', 'bundle'].filter(k => vars.has(k));
-  return chain;
+  // GROUP·BY (one level: a bundle-table column, or a categorical per-streamline
+  // field) › FLATTEN·BY (a bundle table: one row per pathway) › the files › their
+  // bundle field ("role": "bundles"), if any
+  const gk = tractGroupKey(vars);
+  return [...(gk ? [gk] : []), ...(vars.has('flat') ? ['flat'] : []), ...(vars.has('file') ? ['file'] : []), ...(vars.has('bundle') ? ['bundle'] : [])];
 }
 // Its values' names, in order: a legend's order (by code), then the rest
 // by code; the same name in several files is one value.
@@ -6919,9 +7176,26 @@ function regroupStreamlines() {
     const n = p.streamlines.length;
     // its levels: the chain's variables it has
     const levels = [];
+    const bt = p.btab, fcol = bt ? bundleFlatCol(bt) : null;
     for (const k of chain) {
       const v = vars.get(k);
-      if (k === 'file') { levels.push({ k, values: [{ name: p.label, rank: pi, code: null, color: p.color || null, fileKey: p.name }], idx: null }); continue; }
+      if (k === 'file') {
+        // (flattened: the bundle is its side within its pathway's row)
+        const side = chain.includes('flat') && p.row && fcol && p.row[fcol] != null ? String(p.row[fcol]) : null;
+        levels.push({ k, values: [{ name: side || p.label, rank: side && bt ? bt.order[fcol].indexOf(side) : pi, code: null, color: p.color || null, fileKey: sourceKey(p), side }], idx: null });
+        continue;
+      }
+      if (k.startsWith('t:')) {   // a bundle table column: one value per file
+        const col = k.slice(2), val = p.row ? p.row[col] : null, has = val != null && String(val).trim() !== '';
+        levels.push({ k, values: [{ name: has ? bundleValueLabel(bt, p.row, col) : '(no ' + col + ')', val: has ? String(val) : '', rank: has && bt ? bt.order[col].indexOf(String(val)) : 1e9, code: null, color: null }], idx: null });
+        continue;
+      }
+      if (k === 'flat') {   // its pathway
+        const key = p.row && bt ? bundleFlatKey(bt, p.row, fcol) : '\u0000' + sourceKey(p);
+        const nm = p.row && bt && bt.style.name_column && p.row[bt.style.name_column] ? String(p.row[bt.style.name_column]) : p.label;
+        levels.push({ k, values: [{ name: nm, rank: p.row && bt ? bt.rows.indexOf(p.row) : 1e9 + pi, code: null, color: null, flatKey: key }], idx: null });
+        continue;
+      }
       const rec = v.bySource.get(p);
       if (!rec || !n) continue;
       const L = fieldLegend(rec) || [], codes = rec.parsed.codes, rank = ranks.get(k);
@@ -6977,11 +7251,11 @@ function regroupStreamlines() {
   const order = leaves.map((_, i) => i).sort((i, j) => cmp(leaves[i], leaves[j]));
   const giOf = new Int32Array(leaves.length);
   order.forEach((li, gi) => { giOf[li] = gi; });
-  const part = x => x.k + '=' + (x.k === 'file' ? x.fileKey : x.name);
+  const part = x => x.k + '=' + (x.k === 'file' ? x.fileKey : x.k === 'flat' ? x.flatKey : x.val != null ? x.val : x.name);
   const next = order.map(li => {
     const { p, path } = leaves[li];
-    const key = p.name + '\u0000' + path.filter(x => x.k !== 'file').map(part).join('\u0001');
-    const g = old.get(key) || { visible: !p.pending };
+    const key = sourceKey(p) + '\u0000' + path.filter(x => x.k !== 'file').map(part).join('\u0001');
+    const g = old.get(key) || { visible: !p.pending && !p.startOff };
     const fields = path.filter(x => x.k !== 'file');
     Object.assign(g, { key, source: p, path, code: fields.length ? fields[fields.length - 1].code : null,
                        name: path.length ? path[path.length - 1].name : p.label,
@@ -7001,7 +7275,7 @@ function regroupStreamlines() {
       let node = at.byPart.get(prefix[prefix.length - 1]);
       if (!node) {
         const key = prefix.join('\u0001');
-        node = { key, name: x.name, k: x.k, depth: d, children: [], byPart: new Map(), leaves: [], parent: at === root ? null : at };
+        node = { key, name: x.name, k: x.k, depth: d, children: [], byPart: new Map(), leaves: [], parent: at === root ? null : at, flat: x.k === 'flat' };
         at.byPart.set(prefix[prefix.length - 1], node);
         at.children.push(node);
       }
@@ -7015,7 +7289,7 @@ function regroupStreamlines() {
   const lift = list => list.forEach((c, i) => {
     if (!c.children) return;
     lift(c.children);
-    if (c.children.length === 1 && !c.children[0].children) {
+    if (c.children.length === 1 && !c.children[0].children && !c.flat && !(c.k && /^[tf]:/.test(c.k))) {   // (a pathway row stays one, with one side; a GROUP·BY row stays)
       const g = c.children[0];
       g.name = c.name + ' · ' + g.name;
       g._parentNode = c.parent;
@@ -7036,8 +7310,10 @@ function regroupStreamlines() {
   const walk = list => { for (const c of list) if (c.children) { nodes.push(c); walk(c.children); } };
   walk(top);
   const many = next.length > 24;   // (a long list starts folded)
+  const btab = bundleTableOf();
   for (const node of nodes) {
-    if (!groupNodeStates.has(node.key)) groupNodeStates.set(node.key, { collapsed: many, filters: [] });
+    // (a bundle table: a group opens when it holds bundles shown from the start)
+    if (!groupNodeStates.has(node.key)) groupNodeStates.set(node.key, { collapsed: btab ? !node.leaves.some(g => g.visible) : many, filters: [] });
     node.state = groupNodeStates.get(node.key);
     delete node.byPart;
   }
@@ -7052,7 +7328,7 @@ function regroupStreamlines() {
   // palette, one per value), else its own.
   // (the last level, so changing it changes the colors too; "override
   // bundle colors": the palette, per bundle row)
-  groupColorPer = groupColorPerUser === 'group' || !chain.length ? 'group' : chain[chain.length - 1];
+  groupColorPer = groupColorPerUser === 'group' || !chain.length ? 'group' : groupColorPerUser && chain.includes(groupColorPerUser) ? groupColorPerUser : chain[chain.length - 1];
   const colorKey = g => {
     const x = groupColorPer !== 'group' && g.path.find(x => x.k === groupColorPer);
     return x ? part(x) : 'g:' + g.key;
@@ -7110,7 +7386,7 @@ function clearStreamlines() {
   _tractBox = null; recomputeView({ reframe: false }); // (removing data never moves the view)
   setStreamlines = []; renderStreamlines = []; // their 'nothing loaded' values (see their declarations)
   isBundle = false; streamlineBundleId = null; bundlePaletteRGB = null; bundleNames = null; _lastBundleInfo = null;
-  groupChainUser = null; groupColorPerUser = null; groupChain = []; groupTree = []; groupNodeStates.clear(); _groupSig = '';
+  groupChainUser = null; groupColorPerUser = null; groupChain = []; groupTree = []; groupNodeStates.clear(); _groupSig = ''; _btGroupUser = _btFlatUser = undefined;
   hiddenBundleIndices.clear();
   trckHeader = null; trckHeaderReady = false;
   state.set('trck.file', undefined);
@@ -7148,13 +7424,7 @@ async function finishTrckLoad(dTrckP, { add = false, bundleModeChanged = true } 
   let md=0;for(let i=0;i<allPts.length;i+=3){const dx=allPts[i]-cx,dy=allPts[i+1]-cy,dz=allPts[i+2]-cz;md=Math.max(md,dx*dx+dy*dy+dz*dz);}
   const boxRadius=Math.sqrt(md);
   lastTrckBoxRadius = boxRadius;
-  // The streamlines' box and a sample of their points (≤ 20k), for the
-  // scene's reference (recomputeView).
-  { const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], n = allPts.length / 3;
-    for (let i = 0; i < allPts.length; i += 3) for (let c = 0; c < 3; c++) { const v = allPts[i + c]; if (v < min[c]) min[c] = v; if (v > max[c]) max[c] = v; }
-    const stride = Math.max(1, Math.floor(n / 20000)), sample = new Float32Array(Math.ceil(n / stride) * 3);
-    let o = 0; for (let i = 0; i < n; i += stride) { sample[o++] = allPts[3 * i]; sample[o++] = allPts[3 * i + 1]; sample[o++] = allPts[3 * i + 2]; }
-    _tractBox = n ? { min, max, sample: sample.subarray(0, o) } : null; }
+  updateTractBox();
   // Adding to the loaded streamlines keeps the view as it is.
   recomputeView({ reframe: !add });
   updateProbeRadiusRange(!add); // rescale + (new load) apply the default: Show All for bundles, 1/5 diameter otherwise
@@ -8584,7 +8854,7 @@ function clearVolumes() {
   overlayVol = null;
   if (paintCache && paintCache.tex) paintCache.tex.dispose();
   paintCache = null;
-  volumes = []; activeVolume = null;
+  volumes = []; activeVolume = null; _anatShown = false;
   updateOverlay2D();
   registerVolumeItems();
 }
@@ -8785,7 +9055,12 @@ async function dispatchOpenedFiles1(rawFiles){
     try {
       const raw = JSON.parse(await manifestEntry.file.text());
       const manifest = parseManifest(raw);
-      if (manifest.package) rememberPackage(manifest.package, manifestEntry.file);
+      if (manifest.package) {
+        // (its README: the (i) tab's release notes — next to the manifest)
+        const mdir = dirOf(pathOf(manifestEntry.file));
+        const readme = entries.map(e => (e.file && e.file.video) || e.file).find(f => f && f instanceof Blob && dirOf(pathOf(f)) === mdir && /^readme(\.md|\.markdown|\.txt)?$/i.test(pathOf(f).split('/').pop()));
+        rememberPackage(manifest.package, manifestEntry.file, readme || null);
+      }
       manifestVolumes = resolveManifestVolumes(manifest, entries.map(e => e.file), manifestEntry.file);
       const bf = manifest.view && manifest.view.boundsFile;
       if (bf && !findFile(entries.map(e => e.file), bf, manifestEntry.file))
@@ -8896,8 +9171,12 @@ async function dispatchOpenedFiles1(rawFiles){
         if (choice === 'apply') target = scalar[+pick.querySelector('select').value];
       }
     }
+    // (a region table of the package naming this volume wins over its plain
+    // "labels" table: names, colours and the hierarchy — see resolveRegionLuts)
+    if (target && target.lut && target.lut.graph && manifestLut.get(e.file) === target) target = null;
     if (target) {
       attachLut(lut, target);
+      if (manifestLut.get(e.file) === target) target.lutFixed = true;   // (the manifest decided: no selector)
       if (target === activeVolume) activeChanged = true;
     }
     // 5. one lookup table in a drop with volumes, matched by none of the
@@ -8918,7 +9197,8 @@ async function dispatchOpenedFiles1(rawFiles){
   }
   // "visible" on a label volume (datapackage.json): it becomes the label
   // volume in memory, and its regions are shown from the start
-  const startVol = newVols.find(v => v.startRegions);
+  for (const v of newVols) if (v && !v.startRegions && v.manifestType === 'label') { const o = regionOpacities(v); if (o && [...o.values()].some(x => x > 0)) v.startRegions = 'table'; }
+  const startVol = newVols.find(v => v && v.startRegions);
   if (startVol) { startVol._startReady = true; chooseLabelVolume(startVol); applyStartRegions(); }
 
   // Gradient tables (FSL .bval + .bvec): with the volume of the same name
@@ -9298,6 +9578,228 @@ function labelUiChanged() {
 // an "all N labels" row (all/some/none checkbox, the header as an info
 // icon), then one row per label in a scrolling box — at most
 // LABEL_LIST_MAX, the rest as one "… N more" line.
+// ── SEARCH and FILTER·BY of a long list ──
+const LIST_SEARCH_MIN = 10;   // a list longer than this gets a search box
+// A search box: typing filters (after a short pause); the list re-renders
+// around it, so it keeps its focus and caret (holder[key + 'Focus']).
+function listSearchRow(holder, key, placeholder, text, onSearch, count = null) {
+  const row = document.createElement('div');
+  row.className = 'dt-search';
+  const inp = document.createElement('input');
+  inp.type = 'search'; inp.placeholder = placeholder; inp.value = text || '';
+  inp.spellcheck = false; inp.autocomplete = 'off';
+  let timer = 0;
+  inp.addEventListener('click', e => e.stopPropagation());
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape' && inp.value) { inp.value = ''; holder[key + 'Focus'] = 0; onSearch(''); } });
+  inp.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => { holder[key + 'Focus'] = (inp.selectionStart ?? inp.value.length) + 1; onSearch(inp.value); }, 180);
+  });
+  inp.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== inp) holder[key + 'Focus'] = 0; }, 0); });
+  row.appendChild(inp);
+  if (count != null) { const n = document.createElement('span'); n.className = 'dt-search-n'; n.textContent = count; row.appendChild(n); }
+  if (holder[key + 'Focus']) requestAnimationFrame(() => { if (!inp.isConnected) return; inp.focus(); const c = holder[key + 'Focus'] - 1; inp.setSelectionRange(c, c); });
+  return row;
+}
+// A region table's columns to filter by: few values, each region one
+// (a hemisphere, a lobe…) — not its name, key, colour, value or parent.
+// [{ col, values: [...], of: Map region value → its value }]
+function regionFacets(vol, tree) {
+  const g = vol && vol.lut && vol.lut.graph;
+  if (!g || !tree || !tree.nodes) return [];
+  const t = g.pkg.tables.get(g.table);
+  if (!t) return [];
+  const skip = new Set([tree.nameColumn, 'name', 'color', 'colour',
+    t.geometry && t.geometry.region && t.geometry.region.index,
+    ...(t.primaryKey && t.primaryKey.length === 1 ? t.primaryKey : []),
+    ...t.foreignKeys.flatMap(fk => fk.fields).filter(c => !(t.primaryKey || []).includes(c))]);   // (a parent link; not a key part it shares, as "hemi")
+  const out = [];
+  for (const [col, values] of t.col) {
+    if (skip.has(col)) continue;
+    const f = t.fields.get(col) || {};
+    if (f.type === 'number' && !f.categories) continue;
+    const of = new Map();
+    for (const nd of tree.nodes) if (nd.index != null && nd.row >= 0 && values[nd.row] != null) of.set(nd.index, values[nd.row]);
+    const distinct = [...new Set(of.values())];
+    if (distinct.length < 2 || distinct.length > 24 || distinct.length > of.size / 2) continue;
+    const order = f.categories ? f.categories.map(c => c && typeof c === 'object' ? c.value : c) : [];
+    distinct.sort((a, b) => { const i = order.indexOf(a), j = order.indexOf(b); return (i < 0 ? 1e9 : i) - (j < 0 ? 1e9 : j) || String(a).localeCompare(String(b)); });
+    out.push({ col, values: distinct, of });
+  }
+  return out;
+}
+// The regions passing the search (its name, its key, a group above it)
+// and every condition (its column's value one of the ticked).
+function regionsPassing(vol, tree, vals, rf, facets) {
+  let out = vals;
+  const q = rf.text.trim().toLowerCase();
+  if (q) {
+    const hit = s => s != null && String(s).toLowerCase().includes(q);
+    out = out.filter(v => {
+      if (hit(labelEntry(v, vol)[0])) return true;
+      const nd = tree && tree.byIndex && tree.byIndex.get(v);
+      for (let x = nd; x; x = x.parent >= 0 ? tree.nodes[x.parent] : null) if (hit(x.name) || hit(x.key)) return true;
+      return false;
+    });
+  }
+  for (const c of rf.conds) {
+    const f = facets.find(x => x.col === c.col);
+    if (f) out = out.filter(v => c.values.has(f.of.get(v)));
+  }
+  return out;
+}
+// ── GROUP·BY of a region list: one grouping (the side, or a column of
+// the region table), its groups as switches above the list — each as the
+// list's "all" checkbox, for the regions of that group (those listed):
+// all on, none, or some (half). The list itself keeps its own tree.
+const SIDE_NAMES = { L: 'Left', R: 'Right', B: 'Bilateral' };
+const sideToken = x => { const t = String(x).trim().toLowerCase();
+  return /^(l|lh|left)$/.test(t) ? 'L' : /^(r|rh|right)$/.test(t) ? 'R' : /^(b|bi|both|bilateral|m|mid|midline|none|n\/a)$/.test(t) ? 'B' : null; };
+// region value → 'L' | 'R' | 'B' (no side: bilateral or on the midline),
+// from a side column (hemi: L/R), else from the names and keys of the
+// region and the groups above it; null when the atlas has no sides.
+function regionSides(vol, tree, facets, vals) {
+  const col = facets.find(f => f.values.every(v => sideToken(v)));
+  const of = new Map();
+  if (col) for (const v of vals) of.set(v, sideToken(col.of.get(v) ?? '') || 'B');
+  else {
+    const word = n => { const s = String(n || ''); if (/(^|[^a-z])bilateral([^a-z]|$)/i.test(s)) return 'B';
+      return sideOfName(s) || (/(^|[^a-z])left([^a-z]|$)/i.test(s) ? 'L' : /(^|[^a-z])right([^a-z]|$)/i.test(s) ? 'R' : null); };
+    for (const v of vals) {
+      let side = word(labelEntry(v, vol)[0]);
+      for (let x = tree && tree.byIndex && tree.byIndex.get(v); !side && x; x = x.parent >= 0 ? tree.nodes[x.parent] : null) side = word(x.name) || word(x.key);
+      of.set(v, side || 'B');
+    }
+  }
+  const has = new Set(of.values());
+  return has.has('L') && has.has('R') ? { of, col: col ? col.col : null } : null;
+}
+// the groupings to choose from: Map key → { label, tip, of (value → group), order, names }
+function regionGroupings(vol, tree, facets, vals) {
+  const out = new Map(), sides = regionSides(vol, tree, facets, vals);
+  if (sides) out.set('side', { label: 'hemisphere', col: sides.col, of: v => sides.of.get(v), order: ['L', 'R', 'B'], names: SIDE_NAMES,
+    tip: 'left, right, or bilateral (no side, or on the midline)' + (sides.col ? ' — from the column ' + sides.col : ' — from the region names') });
+  for (const f of facets) if (!sides || f.col !== sides.col)
+    out.set('c:' + f.col, { label: f.col, col: f.col, of: v => f.of.get(v), order: f.values, names: null, tip: f.col + ': a column of the region table' });
+  return out;
+}
+// What was folded while searching (opened by the search: folded by a click),
+// for this search only: another text starts again from what matches.
+function searchFolds(vol, q) {
+  if (!vol._searchFold || vol._searchFold.q !== q) vol._searchFold = { q, keys: new Set() };
+  return vol._searchFold.keys;
+}
+// the grouping chosen (default: the hemisphere, when the atlas has sides)
+// The region table and its style (a package's region table; else nulls).
+function regionTableOf(vol) {
+  const g = vol && vol.lut && vol.lut.graph, t = g && g.pkg.tables.get(g.table);
+  return t ? { t, style: t.style || {} } : { t: null, style: {} };
+}
+// The grouping chosen: the user's; else the table's style.group_by (a column
+// name, or the first of a list — more levels are for later); else the
+// hemisphere, when the atlas has sides and isn't flattened by them.
+function regionGroupKey(vol, groupings) {
+  if (vol._rgroup !== undefined && (vol._rgroup === '' || groupings.has(vol._rgroup))) return vol._rgroup;
+  const { style } = regionTableOf(vol);
+  if ('group_by' in style) {
+    const list = Array.isArray(style.group_by) ? style.group_by : [style.group_by];
+    const want = list[0];
+    if (list.length > 1 && !vol._gbNoted) console.info('region table style "group_by": one level for now — ' + want + ' (not ' + list.slice(1).join(', ') + ')');
+    if (want == null || want === '') return '';
+    for (const [k, G] of groupings) if (G.col === want || (k === 'side' && /^(hemi|hemisphere|side)$/i.test(want))) return k;
+    if (!vol._gbNoted) console.warn('region table style "group_by": "' + want + '" is not a column with few values — not grouped');
+    vol._gbNoted = true;
+    return '';
+  }
+  if (regionFlattenCol(vol) && groupings.has('side') && groupings.get('side').col === regionFlattenCol(vol)) return '';
+  return groupings.has('side') ? 'side' : '';
+}
+// FLATTEN·BY: a column of the table's primary key; rows that differ only in
+// it are one row, with a toggle per value (L R M). The user's choice, else
+// style.flatten_by. null: not flattened.
+function regionFlattenCols(vol) {
+  const { t } = regionTableOf(vol), pk = t && t.primaryKey;
+  return pk && pk.length > 1 ? pk.filter(c => t.col.has(c) && new Set(t.col.get(c).filter(v => v != null && v !== '')).size <= FLATTEN_MAX) : [];
+}
+function regionFlattenCol(vol) {
+  const cols = regionFlattenCols(vol);
+  if (vol._rflat !== undefined) return vol._rflat && cols.includes(vol._rflat) ? vol._rflat : null;
+  const want = regionTableOf(vol).style.flatten_by;
+  if (!want) return null;
+  if (!cols.includes(want)) {
+    if (!vol._fbNoted) console.warn('region table style "flatten_by": "' + want + '" is not a column of the primary key with at most ' + FLATTEN_MAX + ' values' + (cols.length ? ' (' + cols.join(', ') + ')' : '') + ' — not flattened');
+    vol._fbNoted = true;
+    return null;
+  }
+  return want;
+}
+// The tree with the rows that differ only in column col merged: each node
+// { key: 'flat:…', tagKey, name, index: null, _idx: [values], sides:
+// [{ side, index }], children } — regions and groups alike. byIndex: a
+// region value → its merged node.
+function flattenTree(vol, tree, col) {
+  const { t } = regionTableOf(vol);
+  if (!t || !tree || !tree.nodes) return tree;
+  const cache = vol._flatCache;
+  if (cache && cache.tree === tree && cache.col === col) return cache.out;
+  const rest = t.primaryKey.filter(c => c !== col), sv = t.col.get(col);
+  const f = t.fields.get(col) || {}, order = f.categories ? f.categories.map(c => c && typeof c === 'object' ? c.value : c) : [];
+  const mkey = nd => rest.map(c => String(t.col.get(c)[nd.row] ?? '')).join('\u0001');
+  const merged = new Map(), parentsOf = new Map();
+  for (const nd of tree.nodes) {
+    if (nd.row < 0) continue;
+    const k = mkey(nd);
+    let m = merged.get(k);
+    if (!m) { m = { key: 'flat:' + k, tagKey: rest.map(c => String(t.col.get(c)[nd.row] ?? '')).join(' '), name: nd.name, index: null, _idx: [], sides: [], children: [], row: nd.row }; merged.set(k, m); parentsOf.set(m, new Set()); }
+    if (nd.index != null) { m._idx.push(nd.index); m.sides.push({ side: sv[nd.row], index: nd.index }); }
+    if (nd.parent >= 0) parentsOf.get(m).add(mkey(tree.nodes[nd.parent]));
+  }
+  const roots = [];
+  for (const m of merged.values()) {
+    const ps = [...parentsOf.get(m)].map(k => merged.get(k)).filter(p => p && p !== m);
+    if (!ps.length) roots.push(m);
+    for (const p of ps) if (!p.children.includes(m)) p.children.push(m);
+  }
+  const rank = x => { const i = order.indexOf(x); return i < 0 ? 1e9 : i; };
+  const first = new Map(), firstOf = m => {
+    if (first.has(m)) return first.get(m);
+    first.set(m, Infinity);
+    const v = Math.min(...m._idx, ...m.children.map(firstOf), Infinity);
+    first.set(m, v); return v;
+  };
+  for (const m of merged.values()) {
+    m.sides.sort((a, b) => rank(a.side) - rank(b.side) || String(a.side).localeCompare(String(b.side)));
+    m.children.sort((a, b) => firstOf(a) - firstOf(b) || a.row - b.row);
+  }
+  roots.sort((a, b) => firstOf(a) - firstOf(b) || a.row - b.row);
+  const byIndex = new Map();
+  for (const m of merged.values()) for (const v of m._idx) byIndex.set(v, m);
+  const out = { nodes: [...merged.values()], roots, byIndex, flat: col, sideOrder: order };
+  vol._flatCache = { tree, col, out };
+  return out;
+}
+// FLATTEN·BY [column]
+function regionFlattenSelect(vol, cols, cur) {
+  const sel = makeChoiceRow('FLATTEN·BY', [['', '---'], ...cols.map(c => [c, c])], cur || '', v => { vol._rflat = v || null; dataStore.refresh(); });
+  sel.classList.add('dt-rgroup');
+  attachTip(sel, 'One row for the regions that differ only in this column (as left / right), with a switch per value. ---: a row per region.');
+  return sel;
+}
+// a grouping's groups, in its order: [{ key, name, vals }]
+function regionGroupsOf(G, vals) {
+  const groups = new Map();
+  for (const v of vals) { const g = G.of(v) ?? '\u0000none'; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(v); }
+  const rank = g => { const i = G.order.indexOf(g); return i < 0 ? 1e9 : i; };
+  return [...groups.keys()].sort((a, b) => rank(a) - rank(b) || String(a).localeCompare(String(b)))
+    .map(g => ({ key: g, name: g === '\u0000none' ? '(no ' + G.label + ')' : (G.names && G.names[g]) || String(g), vals: groups.get(g) }));
+}
+// GROUP·BY [grouping]: the list as one "all" row per group
+function regionGroupSelect(vol, groupings, key) {
+  const sel = makeChoiceRow('GROUP·BY', [['', '---'], ...[...groupings].map(([k, g]) => [k, g.label])], key, v => { vol._rgroup = v; dataStore.refresh(); });
+  sel.classList.add('dt-rgroup');
+  attachTip(sel, 'The regions as one row per group, each with its regions below it: ' + [...groupings.values()].map(g => g.label + ' (' + g.tip + ')').join(' · ') + '. ---: one row for all.');
+  return sel;
+}
 function buildLabelList(vol, el, rm = regionMeshes) {
   const info = labelInfoOf(vol);
   if (!info) return false;
@@ -9311,79 +9813,123 @@ function buildLabelList(vol, el, rm = regionMeshes) {
     el.appendChild(box);
     return false;
   }
-  // one tree node: ▸ [x] ☀ all N regions — the regions below it, folded
-  // at first; the checkmark puts all of them in 3D (or none), the sun
-  // draws all solid (or glass)
-  const vals = info.values, meshes = rm && rm.ref && rm.ref.vol === vol;
-  const open = !!vol._regionsOpen;
-  const head = document.createElement('div');
-  head.className = 'dt-row dt-toolbar dt-fold';
-  const caret = document.createElement('span');
-  caret.className = 'dt-caret'; caret.textContent = open ? '▾' : '▸';
-  head.appendChild(caret);
-  head.addEventListener('click', e => {
-    if (e.target.closest('input, button')) return;
-    vol._regionsOpen = !open; dataStore.refresh();
-  });
-  if (meshes) {
-    const cb = document.createElement('input');
-    cb.type = 'checkbox'; cb.className = 'dt-check';
-    const on = vals.filter(x => rm.has(x)).length;
-    cb.checked = on === vals.length; cb.indeterminate = on > 0 && on < vals.length;
-    cb.title = on === vals.length ? 'all regions in 3D — click: none' : 'click: all regions in 3D';
-    cb.addEventListener('click', e => e.stopPropagation());
-    cb.addEventListener('change', () => rm.setMembers(vals, on < vals.length));
-    head.appendChild(cb);
-    // the sun is always there; greyed while no region is in 3D (a click then adds all, solid)
-    const all = rm.size > 0 && rm.allFocused;
-    const fb = makeFocusButton(all, () => { if (!rm.size) rm.setMembers(vals, true); else rm.setAllFocus(!all); },
-      !rm.size ? 'click: all regions in 3D' : all ? 'all regions solid — click: all glass' : 'click: all regions solid');
-    if (!rm.size) fb.classList.add('grey');
-    else if (!all && rm.anyFocused) fb.classList.add('mixed');
-    head.appendChild(fb);
-  }
-  const t = document.createElement('span'); t.className = 'dt-toolbar-lbl';
-  t.textContent = 'all ' + vals.length.toLocaleString() + ' region' + (vals.length === 1 ? '' : 's');
-  head.appendChild(t);
-  box.appendChild(head);
-  if (!open) { el.appendChild(box); return true; }
-  const list = document.createElement('div');
-  list.className = 'dt-scroll';
-  const tree = labelTreeOf(vol);
-  if (tree) buildLabelTreeRows(vol, list, rm, vals, meshes, tree);
-  else for (const v of vals.slice(0, LABEL_LIST_MAX)) {
-    const [name, hex] = labelEntry(v, vol);
-    const row = document.createElement('div');
-    row.className = 'dt-row dt-sub';
+  // a section: ▸ [x] ☀ all N regions — the regions below it, folded at
+  // first; the checkmark puts all of them in 3D (or none), the sun draws
+  // all solid (or glass)
+  const allVals = info.values, meshes = rm && rm.ref && rm.ref.vol === vol;
+  // SEARCH: the list, and its rows, of what passes
+  const rf = vol._rfilter || (vol._rfilter = { text: '', conds: [] });
+  rf.conds = [];
+  const tree = labelTreeOf(vol), facets = regionFacets(vol, tree);
+  const vals = regionsPassing(vol, tree, allVals, rf, facets);
+  const filtered = vals.length !== allVals.length || !!rf.text.trim();
+  const groupings = regionGroupings(vol, tree, facets, allVals);
+  // SEARCH, then GROUP·BY, then the list: one foldable "all" row (▸ [x] ☀
+  // all N regions), or one per group (▸ [x] ☀ all 78 Left regions), each
+  // with its own regions' tree below it
+  if (allVals.length > LIST_SEARCH_MIN) box.appendChild(listSearchRow(vol, 'regionSearch', 'search regions (name, acronym, group)', rf.text, v => {
+    rf.text = v; if (v.trim()) vol._startShow = null;   // (the start view ends with the first search)
+    dataStore.refresh();
+  }));
+  const gkey = regionGroupKey(vol, groupings);
+  if (groupings.size) box.appendChild(regionGroupSelect(vol, groupings, gkey));
+  const fcols = regionFlattenCols(vol), fcol = regionFlattenCol(vol);
+  if (fcols.length) box.appendChild(regionFlattenSelect(vol, fcols, fcol));
+  const view = tree && fcol ? flattenTree(vol, tree, fcol) : tree;
+  // THE START VIEW: the regions the table shows from the start (opacity_column)
+  // unfolded as a search would — until the first search
+  const q0 = rf.text.trim().toLowerCase(), show = !q0 && vol._startShow ? vol._startShow : null;
+  const G = gkey && groupings.get(gkey);
+  const opens = vol._regionsOpenG || (vol._regionsOpenG = new Set());
+  // one section: its head row and, open, its list
+  const section = (vs, full, what, okey, sideLift) => {
+    const ofN = full.length;
+    // searching: open where something matches (unless folded during this search);
+    // the start view: open where some but not all are shown
+    const sf = searchFolds(vol, show ? '\u0000show' : q0), fk = '\u0000sec:' + okey;
+    const byQ = (filtered && vs.length > 0) || (!!show && vs.some(v => show.has(v)) && !vs.every(v => show.has(v)));
+    const open = byQ ? !sf.has(fk) : (okey == null ? !!vol._regionsOpen : opens.has(okey));
+    const head = document.createElement('div');
+    head.className = 'dt-row dt-toolbar dt-fold';
+    const caret = document.createElement('span');
+    caret.className = 'dt-caret'; caret.textContent = open ? '▾' : '▸';
+    head.appendChild(caret);
+    head.addEventListener('click', e => {
+      if (e.target.closest('input, button')) return;
+      if (byQ) { if (open) sf.add(fk); else sf.delete(fk); }
+      else if (okey == null) vol._regionsOpen = !open; else if (open) opens.delete(okey); else opens.add(okey);
+      dataStore.refresh();
+    });
     if (meshes) {
-      const c = document.createElement('input');
-      c.type = 'checkbox'; c.className = 'dt-check'; c.checked = rm.has(v);
-      c.title = c.checked ? 'in 3D — click: remove' : 'click: show in 3D';
-      c.addEventListener('click', e => e.stopPropagation());
-      c.addEventListener('change', () => rm.setMember(v, c.checked));
-      row.appendChild(c);
-      // its sun: solid ⇄ glass; greyed while it isn't in 3D (a click then adds it, solid)
-      const fb = makeFocusButton(rm.focused(v), () => rm.toggleFocus(v),
-        !rm.has(v) ? 'click: show in 3D' : rm.focused(v) ? 'solid — click: glass' : 'glass — click: solid');
-      if (!rm.has(v)) fb.classList.add('grey');
-      row.appendChild(fb);
+      const cb = document.createElement('input');
+      cb.type = 'checkbox'; cb.className = 'dt-check';
+      const on = vs.filter(x => rm.has(x)).length;
+      cb.checked = vs.length > 0 && on === vs.length; cb.indeterminate = on > 0 && on < vs.length;
+      cb.title = on === vs.length ? 'all ' + what + ' in 3D — click: none' : 'click: all ' + what + ' in 3D';
+      cb.addEventListener('click', e => e.stopPropagation());
+      cb.addEventListener('change', () => rm.setMembers(vs, on < vs.length));
+      head.appendChild(cb);
+      // the sun: always there; greyed while none of them is in 3D (a click then adds them, solid)
+      const inSet = vs.filter(v => rm.has(v)), allFoc = inSet.length > 0 && inSet.every(v => rm.focused(v));
+      const fb = makeFocusButton(allFoc, () => {
+        if (!inSet.length) { rm.setMembers(vs, true); return; }
+        rm.setFocus(inSet, !allFoc);   // (all at once: one update)
+      }, !inSet.length ? 'click: all ' + what + ' in 3D' : allFoc ? 'all ' + what + ' solid — click: glass' : 'click: all ' + what + ' solid');
+      if (!inSet.length) fb.classList.add('grey'); else if (!allFoc && inSet.some(v => rm.focused(v))) fb.classList.add('mixed');
+      head.appendChild(fb);
     }
-    const sw = labelSwatch(v, hex, vol);
-    const nm = document.createElement('span'); nm.className = 'dt-label'; nm.textContent = name; nm.dataset.tip = name + ' (' + v + ')';
-    const tg = document.createElement('span'); tg.className = 'dt-tag'; tg.textContent = String(v);
-    row.append(sw, nm, tg);
-    list.appendChild(row);
+    const t = document.createElement('span'); t.className = 'dt-toolbar-lbl';
+    t.textContent = (vs.length < ofN ? vs.length.toLocaleString() + ' of ' + ofN.toLocaleString() : 'all ' + vs.length.toLocaleString()) + ' ' + what;
+    head.appendChild(t);
+    box.appendChild(head);
+    if (!open || !vs.length) return;
+    const list = document.createElement('div');
+    list.className = 'dt-scroll';
+    if (view) buildLabelTreeRows(vol, list, rm, vs, meshes, view, q0, sideLift && !fcol, full, show);
+    else flatRows(list, vs);
+    // keep the scroll position across re-renders
+    const sk = okey == null ? '' : okey;
+    vol._labelScrolls = vol._labelScrolls || {};
+    list.addEventListener('scroll', () => { vol._labelScrolls[sk] = list.scrollTop; });
+    requestAnimationFrame(() => { list.scrollTop = vol._labelScrolls[sk] || 0; });
+    box.appendChild(list);
+  };
+  const flatRows = (list, vs) => {
+    for (const v of vs.slice(0, LABEL_LIST_MAX)) {
+      const [name, hex] = labelEntry(v, vol);
+      const row = document.createElement('div');
+      row.className = 'dt-row dt-sub';
+      if (meshes) {
+        const c = document.createElement('input');
+        c.type = 'checkbox'; c.className = 'dt-check'; c.checked = rm.has(v);
+        c.title = c.checked ? 'in 3D — click: remove' : 'click: show in 3D';
+        c.addEventListener('click', e => e.stopPropagation());
+        c.addEventListener('change', () => rm.setMember(v, c.checked));
+        row.appendChild(c);
+        // its sun: solid ⇄ glass; greyed while it isn't in 3D (a click then adds it, solid)
+        const fb = makeFocusButton(rm.focused(v), () => rm.toggleFocus(v),
+          !rm.has(v) ? 'click: show in 3D' : rm.focused(v) ? 'solid — click: glass' : 'glass — click: solid');
+        if (!rm.has(v)) fb.classList.add('grey');
+        row.appendChild(fb);
+      }
+      const sw = labelSwatch(v, hex, vol);
+      const nm = document.createElement('span'); nm.className = 'dt-label'; nm.textContent = name; nm.dataset.tip = name + ' (' + v + ')';
+      const tg = document.createElement('span'); tg.className = 'dt-tag'; tg.textContent = String(v);
+      row.append(sw, nm, tg);
+      list.appendChild(row);
+    }
+    if (vs.length > LABEL_LIST_MAX) {
+      const more = document.createElement('div');
+      more.className = 'dt-note';
+      more.textContent = '… ' + (vs.length - LABEL_LIST_MAX).toLocaleString() + ' more labels not listed';
+      list.appendChild(more);
+    }
+  };
+  if (!G) section(vals, allVals, allVals.length === 1 ? 'region' : 'regions', null, false);
+  else for (const g of regionGroupsOf(G, allVals)) {
+    const vs = vals.filter(v => (G.of(v) ?? '\u0000none') === g.key);
+    section(vs, g.vals, g.name + (g.vals.length === 1 ? ' region' : ' regions'), gkey + '=' + g.key, gkey === 'side');
   }
-  if (!tree && vals.length > LABEL_LIST_MAX) {
-    const more = document.createElement('div');
-    more.className = 'dt-note';
-    more.textContent = '… ' + (vals.length - LABEL_LIST_MAX).toLocaleString() + ' more labels not listed';
-    list.appendChild(more);
-  }
-  // keep the scroll position across re-renders
-  list.addEventListener('scroll', () => { vol._labelScroll = list.scrollTop; });
-  requestAnimationFrame(() => { list.scrollTop = vol._labelScroll || 0; });
-  box.appendChild(list);
   el.appendChild(box);
   return true;
 }
@@ -9393,31 +9939,75 @@ function buildLabelList(vol, el, rm = regionMeshes) {
 // regions in 3D (or none), its sun draws them all solid (or glass). Groups
 // without any region present in the volume are left out; values present
 // but in no group come last, under "other".
-function buildLabelTreeRows(vol, list, rm, vals, meshes, tree) {
-  const present = new Set(vals);
+// q: a search (lower case; vals: what passes it, allVals: the whole list).
+// Then only what matches is in view: the regions and groups whose name or
+// key holds it (marked), and the groups above them, open — a group's other
+// members behind "(N more)". A group that matches but nothing in it:
+// folded as usual (open: all of it). A group's checkbox and sun: all its regions.
+// show (no search): the start view — the regions shown from the start, the
+// groups that hold some but not all of them open, the rest behind "(N more)".
+// A flattened tree's nodes (flattenTree) hold several regions: one row,
+// with a switch per side.
+function buildLabelTreeRows(vol, list, rm, vals, meshes, tree, q = '', liftSides = false, allVals = vals, show = null) {
+  const present = new Set(allVals);
   const open = vol._treeOpen || (vol._treeOpen = new Set());
+  const mode = q || (show ? '\u0000show' : '');
+  if (!vol._searchMore || vol._searchMore.q !== mode) vol._searchMore = { q: mode, keys: new Set() };
+  const more = vol._searchMore.keys, sf = searchFolds(vol, mode);
+  const ownOf = nd => (nd._idx ? nd._idx : nd.index != null ? [nd.index] : []).filter(v => present.has(v));
+  const has = x => q && x != null && String(x).toLowerCase().includes(q);
+  const hit = nd => show && !q ? ownOf(nd).some(v => show.has(v))
+    : has(nd.name) || has(nd.tagKey) || (!nd._idx && has(nd.key)) || (nd.index != null && has(labelEntry(nd.index, vol)[0]));
+  const onPathM = new Map();   // node → it or something in it matches (is shown)
+  const onPath = nd => {
+    if (!mode) return true;
+    if (onPathM.has(nd)) return onPathM.get(nd);
+    onPathM.set(nd, false);
+    const r = hit(nd) || nd.children.some(onPath);
+    onPathM.set(nd, r); return r;
+  };
+  const fullShown = nd => !!show && !q && leavesOf(nd).every(v => show.has(v));
+  // a name with the search marked
+  const marked = (el, text) => {
+    const t = String(text), i = q ? t.toLowerCase().indexOf(q) : -1;
+    if (i < 0) { el.textContent = t; return; }
+    const m = document.createElement('span'); m.className = 'dt-hit'; m.textContent = t.slice(i, i + q.length);
+    el.append(t.slice(0, i), m, t.slice(i + q.length));
+  };
   const leaves = new Map();   // node → present indices in its subtree
   const leavesOf = nd => {
     if (leaves.has(nd)) return leaves.get(nd);
     const out = [];
-    if (nd.index != null && present.has(nd.index)) out.push(nd.index);
-    for (const c of nd.children) out.push(...leavesOf(c));
-    leaves.set(nd, out); return out;
+    leaves.set(nd, out);
+    out.push(...ownOf(nd));
+    for (const c of nd.children) for (const v of leavesOf(c)) if (!out.includes(v)) out.push(v);
+    return out;
   };
   const inTree = new Set(tree.byIndex ? [...tree.byIndex.keys()] : []);
-  const other = vals.filter(v => !inTree.has(v));
-  const roots = tree.roots.filter(nd => leavesOf(nd).length);
+  const other = (q ? vals : allVals).filter(v => !inTree.has(v));
+  // (under a hemisphere row: the tree's own side groups — "left", "Left hemisphere" — left out, their children instead)
+  const sideNode = nd => nd.index == null && /^(left|right|lh|rh|l|r)( hemisphere)?$/i.test(String(nd.name).trim());
+  const allRoots = tree.roots.flatMap(nd => (liftSides && sideNode(nd) ? nd.children : [nd])).filter(nd => leavesOf(nd).length);
+  const roots = allRoots.filter(nd => onPath(nd) || (show && !q && more.has('\u0000root')));
   if (other.length) roots.push({ key: '\u0000other', name: 'other (not in the table)', index: null, children: [], _vals: other });
   const valsOf = nd => nd._vals || leavesOf(nd);
   let rows = 0;
   const groupRow = (nd, depth) => {
-    const vs = valsOf(nd), isOpen = open.has(nd.key);
+    const vs = valsOf(nd);
+    // searching: a group with matches inside is open, showing those (the rest: "(N more)")
+    const kids = nd.children.filter(c => leavesOf(c).length), pathKids = mode && !nd._vals ? kids.filter(onPath) : kids;
+    const trimmed = !!mode && !nd._vals && pathKids.length > 0 && !fullShown(nd), isOpen = trimmed ? !sf.has(nd.key) : open.has(nd.key);
     const row = document.createElement('div');
     row.className = 'dt-row dt-sub dt-group';
     row.style.paddingLeft = (4 + 12 * depth) + 'px';
     const caret = document.createElement('span'); caret.className = 'dt-caret'; caret.textContent = isOpen ? '▾' : '▸';
     row.appendChild(caret);
-    row.addEventListener('click', e => { if (e.target.closest('input, button')) return; if (isOpen) open.delete(nd.key); else open.add(nd.key); dataStore.refresh(); });
+    row.addEventListener('click', e => {
+      if (e.target.closest('input, button')) return;
+      const set = trimmed ? sf : open, fold = trimmed ? isOpen : !isOpen;   // (searching: the folds of this search)
+      if (fold) set.add(nd.key); else set.delete(nd.key);
+      dataStore.refresh();
+    });
     if (meshes) {
       const on = vs.filter(v => rm.has(v)).length;
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'dt-check';
@@ -9429,19 +10019,32 @@ function buildLabelTreeRows(vol, list, rm, vals, meshes, tree) {
       const inSet = vs.filter(v => rm.has(v)), allFoc = inSet.length > 0 && inSet.every(v => rm.focused(v));
       const fb = makeFocusButton(allFoc, () => {
         if (!inSet.length) { rm.setMembers(vs, true); return; }
-        for (const v of inSet) if (rm.focused(v) === allFoc) rm.toggleFocus(v);
+        rm.setFocus(inSet, !allFoc);   // (all at once: one update)
       }, !inSet.length ? 'click: all its regions in 3D' : allFoc ? 'its regions solid — click: glass' : 'click: its regions solid');
       if (!inSet.length) fb.classList.add('grey'); else if (!allFoc && inSet.some(v => rm.focused(v))) fb.classList.add('mixed');
       row.appendChild(fb);
     }
-    const nm = document.createElement('span'); nm.className = 'dt-label'; nm.textContent = nd.name; nm.dataset.tip = nd.name + ' — ' + vs.length + ' region' + (vs.length > 1 ? 's' : '');
-    const tg = document.createElement('span'); tg.className = 'dt-tag'; tg.textContent = !tree.fromNames && !nd._vals ? nd.key : String(vs.length);   // (a table's group: its key, as CTX_L)
+    const nm = document.createElement('span'); nm.className = 'dt-label'; marked(nm, nd.name); nm.dataset.tip = nd.name + ' — ' + vs.length + ' region' + (vs.length > 1 ? 's' : '');
+    const tg = document.createElement('span'); tg.className = 'dt-tag'; tg.textContent = nd.tagKey != null ? nd.tagKey : !tree.fromNames && !nd._vals ? nd.key : String(vs.length);   // (a table's group: its key, as CTX_L)
     row.append(nm, tg);
     list.appendChild(row); rows++;
     if (!isOpen) return;
     if (nd._vals) { for (const v of nd._vals) leafRow(v, null, depth + 1); return; }
-    if (nd.index != null && present.has(nd.index)) leafRow(nd.index, nd, depth + 1);   // (a group with a value of its own)
-    for (const c of nd.children) node(c, depth + 1);
+    const all = !trimmed || more.has(nd.key);
+    const own = ownOf(nd);
+    if (own.length && (all || hit(nd))) { if (nd._idx) sidedRow(nd, depth + 1); else leafRow(nd.index, nd, depth + 1); }   // (a group with a value of its own)
+    for (const c of all ? nd.children : pathKids) node(c, depth + 1);
+    const hidden = all ? 0 : kids.length - pathKids.length + (own.length && !hit(nd) ? 1 : 0);
+    if (hidden > 0 && rows < LABEL_LIST_MAX) {
+      const r = document.createElement('div');
+      r.className = 'dt-row dt-sub dt-more';
+      r.style.paddingLeft = (4 + 12 * (depth + 1) + 14) + 'px';
+      const a = document.createElement('span'); a.className = 'dt-more-link'; a.textContent = '(' + hidden + ' more)';
+      a.dataset.tip = 'the other ' + hidden + ' in ' + nd.name + (q ? ', without "' + q + '"' : ', not shown from the start');
+      r.appendChild(a);
+      r.addEventListener('click', e => { e.stopPropagation(); more.add(nd.key); dataStore.refresh(); });
+      list.appendChild(r); rows++;
+    }
   };
   const leafRow = (v, nd, depth) => {
     if (rows >= LABEL_LIST_MAX) return;
@@ -9463,9 +10066,57 @@ function buildLabelTreeRows(vol, list, rm, vals, meshes, tree) {
     }
     const sw = labelSwatch(v, hex, vol);
     const shown = nd ? nd.name : name;
-    const nm = document.createElement('span'); nm.className = 'dt-label'; nm.textContent = shown; nm.dataset.tip = name + ' (' + v + ')' + (nd && nd.key !== String(v) ? ' · ' + nd.key : '');
+    const nm = document.createElement('span'); nm.className = 'dt-label'; marked(nm, shown); nm.dataset.tip = name + ' (' + v + ')' + (nd && nd.key !== String(v) ? ' · ' + nd.key : '');
     const tg = document.createElement('span'); tg.className = 'dt-tag'; tg.textContent = nd && nd.key !== String(v) && !tree.fromNames ? nd.key : String(v);
     row.append(sw, nm, tg);
+    list.appendChild(row); rows++;
+  };
+  // a flattened node: ▸ [x] ☀ ■ name  … L R — its checkbox and sun for all
+  // its sides, a switch per side (in the column's order; a side it lacks: a gap)
+  const sidedRow = (nd, depth) => {
+    if (rows >= LABEL_LIST_MAX) return;
+    const vs = ownOf(nd);
+    const row = document.createElement('div');
+    row.className = 'dt-row dt-sub';
+    row.style.paddingLeft = (4 + 12 * depth + 14) + 'px';
+    const on = vs.filter(v => rm.has(v));
+    if (meshes) {
+      const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'dt-check';
+      cb.checked = on.length === vs.length; cb.indeterminate = on.length > 0 && on.length < vs.length;
+      cb.title = on.length === vs.length ? 'all sides in 3D — click: none' : 'click: all sides in 3D';
+      cb.addEventListener('click', e => e.stopPropagation());
+      cb.addEventListener('change', () => rm.setMembers(vs, on.length < vs.length));
+      row.appendChild(cb);
+      const allFoc = on.length > 0 && on.every(v => rm.focused(v));
+      const fb = makeFocusButton(allFoc, () => {
+        if (!on.length) { rm.setMembers(vs, true); return; }
+        rm.setFocus(on, !allFoc);
+      }, !on.length ? 'click: all sides in 3D' : allFoc ? 'solid — click: glass' : 'click: solid');
+      if (!on.length) fb.classList.add('grey'); else if (!allFoc && on.some(v => rm.focused(v))) fb.classList.add('mixed');
+      row.appendChild(fb);
+    }
+    const [, hex] = labelEntry(vs[0], vol);
+    row.appendChild(labelSwatch(vs[0], hex, vol));
+    const nm = document.createElement('span'); nm.className = 'dt-label'; marked(nm, nd.name);
+    nm.dataset.tip = nd.name + ' — ' + nd.sides.filter(x => present.has(x.index)).map(x => x.side + ' ' + x.index).join(', ');
+    row.appendChild(nm);
+    const sides = document.createElement('span'); sides.className = 'dt-sides';
+    const cols = (tree.sideOrder && tree.sideOrder.length ? tree.sideOrder : [...new Set(nd.sides.map(x => x.side))]);
+    const usedCols = cols.filter(c => tree.nodes.some(m => m.sides && m.sides.some(x => x.side === c)));
+    for (const c of usedCols) {
+      const x = nd.sides.find(y => y.side === c && present.has(y.index));
+      const b = document.createElement('span');
+      b.className = 'dt-side' + (x ? (meshes && rm.has(x.index) ? ' on' : '') : ' none');
+      b.textContent = x ? String(c) : '';
+      if (x) {
+        b.dataset.tip = nd.name + ', ' + c + ' (' + x.index + ')' + (meshes ? (rm.has(x.index) ? ' — click: remove' : ' — click: show in 3D') : '');
+        if (meshes) b.addEventListener('click', e => { e.stopPropagation(); rm.setMember(x.index, !rm.has(x.index)); });
+      }
+      sides.appendChild(b);
+    }
+    row.appendChild(sides);
+    const tg = document.createElement('span'); tg.className = 'dt-tag'; tg.textContent = nd.tagKey;
+    row.appendChild(tg);
     list.appendChild(row); rows++;
   };
   const node = (nd, depth) => {
@@ -9473,9 +10124,21 @@ function buildLabelTreeRows(vol, list, rm, vals, meshes, tree) {
     if (nd._vals) { groupRow(nd, depth); return; }
     if (!leavesOf(nd).length) return;
     if (nd.children.some(c => leavesOf(c).length)) groupRow(nd, depth);
+    else if (nd._idx) sidedRow(nd, depth);
     else leafRow(nd.index, nd, depth);
   };
   for (const r of roots) node(r, 0);
+  const hiddenRoots = allRoots.length - roots.length;
+  if (show && !q && hiddenRoots > 0 && rows < LABEL_LIST_MAX) {
+    const r = document.createElement('div');
+    r.className = 'dt-row dt-sub dt-more';
+    r.style.paddingLeft = '18px';
+    const a = document.createElement('span'); a.className = 'dt-more-link'; a.textContent = '(' + hiddenRoots + ' more)';
+    a.dataset.tip = 'the other ' + hiddenRoots + ', not shown from the start';
+    r.appendChild(a);
+    r.addEventListener('click', e => { e.stopPropagation(); more.add('\u0000root'); dataStore.refresh(); });
+    list.appendChild(r); rows++;
+  }
   if (rows >= LABEL_LIST_MAX) {
     const more = document.createElement('div'); more.className = 'dt-note'; more.textContent = '… the list stops at ' + LABEL_LIST_MAX + ' rows: fold groups in';
     list.appendChild(more);
@@ -9524,8 +10187,10 @@ function fillLabelToolbar(bar, rm) {
 
 // which loaded lookup table names and colors a label volume (one that
 // belongs to another volume moves here)
+// (none when the package named its table: "labels", or a region table)
 function buildLutChoice(vol, el) {
   if (vol.roiSet) return;   // (an ROI set's colors: its own, edited per ROI)
+  if (vol.lutFixed && vol.lut) return;
   const options = [['', 'auto colors'], ...luts.map((l, i) => [String(i),
     l.name + (l.volume && l.volume !== vol ? '  (now on ' + l.volume.label + ')' : '')])];
   el.appendChild(makeChoiceRow('lookup table', options, vol.lut ? String(luts.indexOf(vol.lut)) : '', value => {
@@ -9579,16 +10244,29 @@ function anatomySection(el, title, help, options, current, onChange, fill) {
   head.appendChild(t);
   if (help) head.dataset.tip = help;
   sec.appendChild(head);
+  // TITLE [select…]: the volume list behind a button; below, the one chosen
+  if (options.length > 1) {
+    const pick = document.createElement('span');
+    pick.className = 'an-pick';
+    pick.textContent = 'select…';
+    const sel = document.createElement('select');
+    sel.setAttribute('aria-label', title + ': select a volume');
+    for (const [v, text] of options) { const o = document.createElement('option'); o.value = v; o.textContent = text; sel.appendChild(o); }
+    sel.value = current;
+    sel.addEventListener('change', () => onChange(sel.value));
+    sel.addEventListener('click', e => e.stopPropagation());
+    pick.appendChild(sel);
+    pick.dataset.tip = 'choose the ' + title.toLowerCase() + ' among the loaded volumes (--- : none)';
+    head.appendChild(pick);
+  }
   const body = document.createElement('div');
   body.className = 'an-body';
-  const sel = document.createElement('select');
-  sel.className = 'inline-select an-select';
-  for (const [v, text] of options) { const o = document.createElement('option'); o.value = v; o.textContent = text; sel.appendChild(o); }
-  sel.value = current;
-  sel.disabled = options.length < 2;
-  sel.addEventListener('change', () => onChange(sel.value));
-  body.appendChild(sel);
   if (fill) { const d = document.createElement('div'); d.className = 'dt-settings an-settings'; fill(d); if (d.childNodes.length) body.appendChild(d); }
+  if (!body.childNodes.length) {
+    const n = document.createElement('div'); n.className = 'an-none';
+    n.textContent = options.length > 1 ? 'none' : 'none loaded';
+    body.appendChild(n);
+  }
   sec.appendChild(body);
   el.appendChild(sec);
 }
@@ -9796,6 +10474,7 @@ function resolveRegionLuts() {
     const vf = findFile([...volumes].reverse().map(v => v.file), ref, from), vol = vf && volumes.find(v => v.file === vf);
     if (!vol) return true;
     attachLut(lut, vol); changed = true;
+    vol.lutFixed = true;   // (the package decided — its region table wins over a plain "labels" table: no selector)
     if (vol === activeVolume) useVolumeLut(vol);
     return false;
   });
@@ -9978,21 +10657,25 @@ function loadedFileNames() {   // (their paths)
 }
 // own: the package's own file (datapackage.json, a graph file): its
 // resources' paths start in its folder.
-function rememberPackage(obj, own = null) {
+function rememberPackage(obj, own = null, readme = null) {
   const dir = own ? dirOf(pathOf(own)) : '';
   const pkg = attributionOf(obj);
   if (pkg && !pkg.title) pkg.title = typeof obj.name === 'string' ? obj.name : null;
+  const resMeta = [];   // (for the (i) tab: resources with their own sources / licenses)
   const title = (pkg && pkg.title) || (typeof obj.name === 'string' ? obj.name : 'a package');
   const spaces = new Set(pkg && pkg.space ? [pkg.space] : []);
-  const files = new Set(own ? [pathOf(own)] : []);
+  const files = new Set(own ? [pathOf(own)] : []), resPaths = new Map();
   for (const r of obj.resources || []) {
     if (!r || typeof r.path !== 'string') continue;
+    if (typeof r.name === 'string') resPaths.set(r.name, joinPath(dir, r.path));
     const res = attributionOf(r);
     if (res && res.space) spaces.add(res.space);
     const path = joinPath(dir, r.path);
     files.add(path);
     if (res || pkg) fileMeta.set(path, { res, pkg });
+    if (res && (res.sources.length || res.licenses.length || res.citation || res.contributors.length)) resMeta.push({ path, title: typeof r.title === 'string' ? r.title : null, res });
   }
+  noteInfoPackage(obj, pkg, resMeta, files, resPaths, readme);
   for (let i = knownSpaces.length - 1; i >= 0; i--) if (knownSpaces[i].title === title) knownSpaces.splice(i, 1);
   for (const sp of spaces) knownSpaces.push({ title, space: sp, files, drop: _dropSerial });
   // checked once the drop is done (its markers may be read before its
@@ -10052,6 +10735,262 @@ function runSpaceChecks() {
   }
   if (lines.length) alert([...new Set(lines)].join('\n') + '\nPositions in different spaces don\'t line up unless one is transformed to the other.');
 }
+// ── THE (i) TAB: an invitation to the loaded packages that credit others
+// (licenses, sources, a citation, contributors) — per package: its title,
+// what to explore (style "highlights", else one line per kind of data),
+// its description (Markdown) as the introduction, how to cite it, and
+// folded: the terms of use (its own; then the third-party data, files on
+// the same terms merged) and the release notes (its README).
+// [{ title, version, description, meta, resMeta, files, resPaths, readme, highlights, drop }]
+const infoPackages = [];
+let _infoNew = false;   // (a package with terms was just read: the tab opens)
+const hasSay = m => !!(m && (m.sources.length || m.licenses.length || m.contributors.length || m.citation));
+function noteInfoPackage(obj, meta, resMeta, files, resPaths = new Map(), readme = null) {
+  if (!hasSay(meta) && !resMeta.length) return;   // (no terms: no tab)
+  const description = typeof obj.description === 'string' && obj.description.trim() ? obj.description.trim() : null;
+  const title = (meta && meta.title) || (typeof obj.title === 'string' && obj.title) || (typeof obj.name === 'string' && obj.name) || 'a package';
+  for (let i = infoPackages.length - 1; i >= 0; i--) if (infoPackages[i].title === title) infoPackages.splice(i, 1);   // (read again: the new one)
+  const highlights = Array.isArray(obj.highlights) ? obj.highlights.filter(h => h && typeof h.text === 'string') : null;
+  const k = { title, version: meta && meta.version, description, meta, resMeta, files, resPaths, readme, readmeText: null, highlights, drop: _dropSerial };
+  infoPackages.push(k);
+  if (readme) readme.text().then(t => { k.readmeText = t; if (window.leftTabsChanged) window.leftTabsChanged(); }, () => {});
+  _infoNew = true;
+  if (window.leftTabsChanged) window.leftTabsChanged();
+}
+// the packages with files of them still loaded
+const infoShown = () => infoPackages.filter(k => packageLoaded(k));
+
+// What a package holds, as loaded: { regions: [vol…], images: [vol…],
+// tracts: [source…], markers: [set…] } — and counts for the placeholders.
+function infoHoldings(k) {
+  const inPkg = f => { const pth = f && pathOf(f.video || f); return !!pth && (k.files.has(pth) || [...k.files].some(x => pth.endsWith('/' + x) || x.endsWith('/' + pth))); };
+  const vols = volumes.filter(v => inPkg(v.file));
+  const regions = vols.filter(v => v.category === 'parcellation' || v.lut);
+  return {
+    regions, images: vols.filter(v => !regions.includes(v) && !v.mask && v.manifestType !== 'mask'),
+    tracts: trckParents.filter(p => inPkg(p.file)),
+    markers: markerSets.filter(m => inPkg(m.file)),
+  };
+}
+const regionCountOf = v => { const i = labelInfoOf(v); if (i && i.values) return i.values.length; return v.lut && v.lut.map ? [...v.lut.map.keys()].filter(x => x > 0).length : 0; };
+function infoCounts(h) {
+  return {
+    region_count: h.regions.reduce((a, v) => a + regionCountOf(v), 0),
+    bundle_count: h.tracts.length,
+    streamline_count: h.tracts.reduce((a, p) => a + (p.total || (p.streamlines ? p.streamlines.length : 0)), 0),
+    marker_count: h.markers.reduce((a, m) => a + (m.set && m.set.markers ? m.set.markers.n : 0), 0),
+  };
+}
+// A "show" target: { count, go() } — a resource name, or tracts / markers / regions.
+function infoTarget(k, h, show) {
+  const c = infoCounts(h);
+  // (as a ☰ menu entry: the tab opens, the part of it flashes)
+  const tab = (page, titles) => () => window.openLeftTabAt(page, titles);
+  if (show === 'tracts') return { count: c.bundle_count, go: tab('streamlines', ['@list']) };
+  if (show === 'markers') return { count: c.marker_count, go: tab('markers', ['@list']) };
+  if (show === 'regions') return { count: c.region_count, go: () => { if (h.regions[0]) chooseLabelVolume(h.regions[0]); tab('anatomy', ['Parcellation'])(); } };
+  const pth = k.resPaths.get(show);
+  if (!pth) return null;
+  const is = f => { const q = f && pathOf(f.video || f); return !!q && (q === pth || q.endsWith('/' + pth) || pth.endsWith('/' + q)); };
+  const rv = h.regions.find(v => is(v.file));
+  if (rv) return { count: regionCountOf(rv), go: () => { chooseLabelVolume(rv); tab('anatomy', ['Parcellation'])(); } };
+  const iv = volumes.find(v => is(v.file));
+  if (iv) return { count: 1, go: () => { selectVolume(iv).then(() => { if (renderMode === 'none') setRenderMode(_shownRenderMode || 'solid'); }); tab('anatomy', ['Image volume'])(); } };
+  const tp = h.tracts.find(p => is(p.file));
+  if (tp) return { count: tp.total || 0, go: tab('streamlines', ['@list']) };
+  const ms = h.markers.find(m => is(m.file));
+  if (ms) return { count: ms.set && ms.set.markers ? ms.set.markers.n : 0, go: tab('markers', ['@list']) };
+  return null;
+}
+// the "Explore" lines: the package's highlights, else one per kind of data
+function infoLines(k) {
+  const h = infoHoldings(k), c = infoCounts(h), out = [];
+  const fill = (text, count) => text.replace(/\{(\w+)\}/g, (m, w) => {
+    if (w === 'count') return count != null ? count.toLocaleString() : m;
+    if (w in c) return c[w].toLocaleString();
+    if (!k._phWarned) { k._phWarned = true; console.warn('datapackage.json "highlights": no placeholder {' + w + '} — {count}, {' + Object.keys(c).join('}, {') + '}'); }
+    return m;
+  });
+  if (k.highlights) {
+    for (const hl of k.highlights) {
+      const t = hl.show != null ? infoTarget(k, h, String(hl.show)) : null;
+      if (hl.show != null && !t && !k['_hw' + hl.show]) { k['_hw' + hl.show] = true; console.warn('datapackage.json "highlights": "' + hl.show + '" is not a resource of the package (nor tracts, markers, regions)'); }
+      out.push({ text: fill(hl.text, t ? t.count : null), go: t && t.go });
+    }
+    return out;
+  }
+  const n = x => x.toLocaleString();
+  if (c.region_count) out.push({ text: 'Explore ' + n(c.region_count) + ' brain structures', go: infoTarget(k, h, 'regions').go });
+  if (c.bundle_count > 1) out.push({ text: 'Explore ' + n(c.bundle_count) + ' fibre bundles', go: infoTarget(k, h, 'tracts').go });
+  else if (c.streamline_count) out.push({ text: 'Explore ' + n(c.streamline_count) + ' streamlines', go: infoTarget(k, h, 'tracts').go });
+  if (c.marker_count) out.push({ text: 'Explore ' + n(c.marker_count) + ' markers', go: infoTarget(k, h, 'markers').go });
+  return out;
+}
+// what the pane shows depends on (to redraw when it changes)
+const infoSigOf = infos => infos.map(k => k.title + '|' + k.drop + '|' + !!k.readmeText + '|' + infoLines(k).map(l => l.text).join('/')).join('\n');
+
+// MARKDOWN (a package's description and README), built as elements — no
+// HTML passes through: # headings, paragraphs, - / 1. lists, > quotes,
+// ``` code blocks, `code`, **bold**, *italic*, [links](https://…), bare
+// https:// and doi: links.
+function mdInline(parent, text) {
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\s][^*]*\*|_[^_\s][^_]*_)|(\[[^\]]+\]\((https?:\/\/[^)\s]+|mailto:[^)\s]+)\))|(https?:\/\/[^\s<>()]+[^\s<>().,;:!?'"])|(\bdoi:\s*10\.\d{4,}\/[^\s<>]+[^\s<>.,;])/g;
+  let at = 0, m;
+  const a = (href, txt) => { const x = document.createElement('a'); x.href = href; x.target = '_blank'; x.rel = 'noopener'; x.textContent = txt; return x; };
+  while ((m = re.exec(text))) {
+    if (m.index > at) parent.appendChild(document.createTextNode(text.slice(at, m.index)));
+    if (m[1]) { const c = document.createElement('code'); c.textContent = m[1].slice(1, -1); parent.appendChild(c); }
+    else if (m[2]) { const b = document.createElement('strong'); mdInline(b, m[2].slice(2, -2)); parent.appendChild(b); }
+    else if (m[3]) { const e = document.createElement('em'); mdInline(e, m[3].slice(1, -1)); parent.appendChild(e); }
+    else if (m[4]) parent.appendChild(a(m[5], m[4].slice(1, m[4].indexOf('](') )));
+    else if (m[6]) parent.appendChild(a(m[6], m[6]));
+    else if (m[7]) parent.appendChild(a('https://doi.org/' + m[7].replace(/^doi:\s*/i, ''), m[7]));
+    at = re.lastIndex;
+  }
+  if (at < text.length) parent.appendChild(document.createTextNode(text.slice(at)));
+}
+function mdBlocks(text, headBase = 3) {
+  const out = document.createElement('div');
+  out.className = 'info-md';
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+  let i = 0;
+  while (i < lines.length) {
+    const ln = lines[i];
+    if (!ln.trim()) { i++; continue; }
+    if (/^```/.test(ln)) {
+      const pre = document.createElement('pre'), buf = [];
+      for (i++; i < lines.length && !/^```/.test(lines[i]); i++) buf.push(lines[i]);
+      i++; pre.textContent = buf.join('\n'); out.appendChild(pre); continue;
+    }
+    const h = ln.match(/^(#{1,6})\s+(.*?)\s*#*$/);
+    if (h) { const e = document.createElement('h' + Math.min(6, headBase + h[1].length - 1)); mdInline(e, h[2]); out.appendChild(e); i++; continue; }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(ln)) {
+      const ordered = /^\s*\d/.test(ln), list = document.createElement(ordered ? 'ol' : 'ul');
+      while (i < lines.length && /^\s*([-*+]|\d+[.)])\s+/.test(lines[i])) {
+        let t = lines[i].replace(/^\s*([-*+]|\d+[.)])\s+/, '');
+        for (i++; i < lines.length && /^\s{2,}\S/.test(lines[i]) && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]); i++) t += ' ' + lines[i].trim();
+        const li = document.createElement('li'); mdInline(li, t); list.appendChild(li);
+      }
+      out.appendChild(list); continue;
+    }
+    if (/^>\s?/.test(ln)) {
+      const q = document.createElement('blockquote'), buf = [];
+      for (; i < lines.length && /^>\s?/.test(lines[i]); i++) buf.push(lines[i].replace(/^>\s?/, ''));
+      mdInline(q, buf.join(' ')); out.appendChild(q); continue;
+    }
+    const p = document.createElement('p'), buf = [];
+    for (; i < lines.length && lines[i].trim() && !/^(#{1,6}\s|```|>|\s*([-*+]|\d+[.)])\s+)/.test(lines[i]); i++) buf.push(lines[i].trim());
+    mdInline(p, buf.join(' ')); out.appendChild(p);
+  }
+  return out;
+}
+
+function renderInfoPane(el) {
+  el.innerHTML = '';
+  const pane = document.createElement('div');
+  pane.className = 'info-pane';
+  const add = (parent, cls, text, tag = 'div') => { const d = document.createElement(tag); if (cls) d.className = cls; if (text != null) d.textContent = text; parent.appendChild(d); return d; };
+  const link = (parent, text, href) => {
+    if (href && /^(https?:\/\/|mailto:)/i.test(href)) { const a = document.createElement('a'); a.href = href; a.target = '_blank'; a.rel = 'noopener'; a.textContent = text; parent.appendChild(a); }
+    else parent.appendChild(document.createTextNode(text));
+  };
+  const note = (parent, text) => { if (text) add(parent, 'info-note', ' ' + text, 'span'); };
+  const fold = (box, k, key, label) => {
+    const h = add(box, 'info-fold', null);
+    h.textContent = label + ' ' + (k[key] ? '«' : '»');
+    h.setAttribute('role', 'button'); h.tabIndex = 0;
+    h.addEventListener('click', () => { k[key] = !k[key]; renderInfoPane(el); });
+    return k[key];
+  };
+  const doiHref = s => { const m = String(s).match(/(?:doi\.org\/|doi:\s*)?(10\.\d{4,}\/[^\s<>]+[^\s<>.,;])/i); return m ? 'https://doi.org/' + m[1] : null; };
+  const cite = (box, text) => {
+    const c = add(box, 'info-cite');
+    const b = document.createElement('button');
+    b.className = 'info-copy'; b.textContent = 'copy'; b.title = 'copy the citation';
+    b.addEventListener('click', () => { navigator.clipboard && navigator.clipboard.writeText(text).then(() => { b.textContent = 'copied'; setTimeout(() => { b.textContent = 'copy'; }, 1200); }, () => {}); });
+    c.appendChild(b);
+    mdInline(c, text);
+  };
+  const people = (box, list) => {
+    for (const c of list) {
+      const d = add(box, 'info-item');
+      const name = c.title || [c.givenName, c.familyName].filter(Boolean).join(' ') || c.organization || c.email || '—';
+      link(d, name, c.path);
+      const roles = (c.roles || (c.role ? [c.role] : [])).map(r => String(r).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase());
+      const rest = [c.title && c.organization ? c.organization : null, roles.join(', ')].filter(Boolean).join(' · ');
+      note(d, rest && '· ' + rest);
+      if (c.email) { d.appendChild(document.createTextNode(' ')); link(d, c.email, 'mailto:' + c.email); }
+    }
+  };
+  const terms = (box, m) => {
+    if (m.licenses.length) {
+      add(box, 'info-head', m.licenses.length > 1 ? 'Licenses' : 'License');
+      for (const l of m.licenses) { const d = add(box, 'info-item'); link(d, l.title || l.name || l.path || 'license', l.path); if (l.title && l.name) note(d, l.name); }
+    }
+    if (m.sources.length) {
+      add(box, 'info-head', m.sources.length > 1 ? 'Sources' : 'Source');
+      for (const s of m.sources) { const d = add(box, 'info-item'); link(d, s.title || s.path || 'source', s.path); note(d, s.version ? 'v' + s.version : ''); }
+    }
+    if (m.contributors.length) { add(box, 'info-head', m.contributors.length > 1 ? 'Contributors' : 'Contributor'); people(box, m.contributors); }
+    if (m.homepage || m.id) {
+      add(box, 'info-head', 'Links');
+      if (m.homepage) { const d = add(box, 'info-item'); link(d, m.homepage.replace(/^https?:\/\//, '').replace(/\/$/, ''), m.homepage); note(d, 'homepage'); }
+      if (m.id) { const d = add(box, 'info-item'); link(d, m.id, /^10\.\d{4,}\//.test(m.id) ? 'https://doi.org/' + m.id : m.id); note(d, 'id'); }
+    }
+  };
+  for (const k of infoShown()) {
+    const box = add(pane, 'info-pkg');
+    add(box, 'info-title', k.title);
+    // the description's first paragraph (the summary), then what to explore,
+    // then the rest of the description
+    const desc = k.description ? k.description.replace(/\r\n?/g, '\n') : '';
+    const cut = desc.search(/\n\s*\n/), lead = cut < 0 ? desc : desc.slice(0, cut), rest = cut < 0 ? '' : desc.slice(cut).trim();
+    if (lead) box.appendChild(mdBlocks(lead)).classList.add('info-lead');
+    const lines = infoLines(k);
+    if (lines.length) {
+      const ex = add(box, 'info-explore');
+      for (const l of lines) {
+        const d = add(ex, 'info-go' + (l.go ? '' : ' off'));
+        d.textContent = l.text;
+        if (l.go) { d.setAttribute('role', 'button'); d.tabIndex = 0; d.addEventListener('click', l.go); d.addEventListener('keydown', e => { if (e.key === 'Enter') l.go(); }); }
+      }
+    }
+    if (rest) box.appendChild(mdBlocks(rest));
+    if (k.meta && k.meta.citation) {
+      add(box, 'info-head', 'Please cite');
+      cite(box, k.meta.citation);
+      const doi = doiHref(k.meta.citation);
+      if (doi && !/doi\.org\//i.test(k.meta.citation) && !/doi:/i.test(k.meta.citation)) { const d = add(box, 'info-item'); link(d, doi.replace('https://', ''), doi); }
+    }
+    // TERMS OF USE: the package's own, then the third-party data (same terms: one entry)
+    if (fold(box, k, '_termsOpen', 'Terms of use')) {
+      const t = add(box, 'info-folded');
+      if (k.meta) terms(t, k.meta);
+      if (k.version) { add(t, 'info-head', 'Version'); add(t, 'info-item', k.version); }
+      const groups = new Map();
+      for (const r of k.resMeta) {
+        const sig = JSON.stringify([r.res.licenses, r.res.citation, r.res.sources, r.res.contributors]);
+        if (!groups.has(sig)) groups.set(sig, { res: r.res, items: [] });
+        groups.get(sig).items.push(r.title || r.path.split('/').pop());
+      }
+      if (groups.size) add(t, 'info-sub', 'Also included');
+      for (const g of groups.values()) {
+        const m = g.res, name = (m.sources[0] && m.sources[0].title) || g.items[0];
+        const hd = add(t, 'info-res', name);
+        note(hd, '(' + g.items.join(', ') + ')');
+        const sub = add(t, 'info-inner');
+        terms(sub, { ...m, sources: m.sources.filter(s => s.title !== name || s.path) });
+        if (m.citation) { add(sub, 'info-head', 'When you use it, also cite'); cite(sub, m.citation); }
+      }
+    }
+    if (k.readmeText && fold(box, k, '_notesOpen', 'Release notes')) {
+      const t = add(box, 'info-folded');
+      t.appendChild(mdBlocks(k.readmeText, 4));
+    }
+  }
+  el.appendChild(pane);
+}
+
 // text lines and links for one item's attribution (its own, then its package's)
 function attributionText({ res, pkg } = {}) {
   const L = [], links = [];
@@ -10561,17 +11500,48 @@ function maskTexData(tex, mask, anat, labels) {
 }
 const maskCandidates = vol => volumes.filter(v => v !== vol && v.category === 'parcellation' && !v.isColor);
 // the label data of a mask volume: { raw, shape, invAb }
-// (a soft mask — TOOLS › Mask editor's 0–1 fields — weighs by its value, its edge at 0.5)
+// (a soft mask — TOOLS › Mask editor's 0–1 fields, or a fuzzy mask file —
+// weighs by its value, its edge at 0.5: see softMaskScale)
 async function maskSourceData(src) {
-  const soft = !!src.softMask;
-  if (endLabelSrc && endLabelSrc.vol === src) return { raw: endLabelSrc.raw, shape: endLabelSrc.shape, invAb: endLabelSrc.invAb, soft };
-  if (src === activeVolume && loadedAnatRaw) return { raw: loadedAnatRaw, shape: loadedAnatShape, invAb: state.get('anat.invAb'), soft };
-  const a = cropToContent(await parseVolumeFile(src.file), { noisy: false });
-  return { raw: a.data, shape: a.shape, invAb: a.invAb, soft };
+  let d;
+  if (endLabelSrc && endLabelSrc.vol === src) d = { raw: endLabelSrc.raw, shape: endLabelSrc.shape, invAb: endLabelSrc.invAb };
+  else if (src === activeVolume && loadedAnatRaw) d = { raw: loadedAnatRaw, shape: loadedAnatShape, invAb: state.get('anat.invAb') };
+  else { const a = cropToContent(await parseVolumeFile(src.file), { noisy: false }); d = { raw: a.data, shape: a.shape, invAb: a.invAb }; }
+  const scale = softMaskScale(src, d.raw);
+  return { ...d, soft: scale > 0, scale };
+}
+// A FUZZY MASK: a mask volume whose edge is a ramp rather than a step (a
+// probability map, as TemplateFlow's *_probseg; a smoothed mask) is used
+// as one: each voxel weighs by its value, the edge at half its top — so
+// a 1 mm mask gives a smooth edge, not its voxel steps. Fuzzy: not a label
+// volume, and its values 0–1 with values between (a probability), or a
+// name saying so (probseg, prob, fuzzy, soft: 0 to its maximum). Else the
+// mask is "is not 0". → the factor to 0–1, or 0: not fuzzy.
+function softMaskScale(src, raw) {
+  if (src.softMask) return 1;
+  if (src._softScale != null) return src._softScale;
+  let scale = 0;
+  if (src.category !== 'parcellation' && !src.lut && !src.mask && !src.isColor && raw && raw.length) {
+    let mn = Infinity, mx = -Infinity, between = 0;
+    const step = Math.max(1, Math.floor(raw.length / 2e6));
+    for (let i = 0; i < raw.length; i += step) {
+      const v = raw[i];
+      if (v !== v) continue;
+      if (v < mn) mn = v; if (v > mx) mx = v;
+      if (v > 0 && v < 1) between++;
+    }
+    if (mn >= 0 && mx > 0) {
+      if (mx <= 1 && between > 0) scale = 1;
+      else if (/(^|[-_.])(probseg|prob|probability|fuzzy|soft)([-_.]|$)/i.test(src.file && src.file.name || '')) scale = 1 / mx;
+    }
+    if (scale) console.info('mask ' + (src.label || src.file.name) + ': fuzzy (values 0–' + +mx.toPrecision(4) + '), its edge at ' + +(0.5 / scale).toPrecision(4));
+  }
+  src._softScale = scale;
+  return scale;
 }
 // 0–255 on the grid { shape, Ab } (voxel → world), from the mask data
 function computeMask(grid, m) {
-  const [nx, ny, nz] = grid.shape, [mx, my, mz] = m.shape, raw = m.raw, soft = !!m.soft;
+  const [nx, ny, nz] = grid.shape, [mx, my, mz] = m.shape, raw = m.raw, soft = !!m.soft, scale = m.scale || 1;
   const toMask = p => mat3mulVec(m.invAb, mat3mulVec(grid.Ab, p));   // grid voxel → mask voxel
   const o0 = toMask([0, 0, 0]), dx = toMask([1, 0, 0]), dy = toMask([0, 1, 0]), dz = toMask([0, 0, 1]);
   for (let c = 0; c < 3; c++) { dx[c] -= o0[c]; dy[c] -= o0[c]; dz[c] -= o0[c]; }
@@ -10592,7 +11562,7 @@ function computeMask(grid, m) {
         const v = raw[ia + mx * (ib + my * ic)];
         if (v === 0 || v !== v) continue;
         // soft: 0 below its edge band, 1 above (its 0–1 ramp, 0.5 the edge, kept)
-        const wv = soft ? Math.min(1, Math.max(0, v)) : 1;
+        const wv = soft ? Math.min(1, Math.max(0, v * scale)) : 1;
         sum += wv * (q & 1 ? fx : 1 - fx) * ((q >> 1) & 1 ? fy : 1 - fy) * (q >> 2 ? fz : 1 - fz);
       }
       out[o] = Math.round(255 * sum);
@@ -11007,31 +11977,43 @@ function buildPaintPanel(d) {
 // mixed (some on); a click switches all on (or, when all are on, all off).
 // Plus the tractogram header(s).
 const _groupByUi = { open: false };
+// SEARCH of the bundle list (more than LIST_SEARCH_MIN bundles): the text;
+// a bundle is listed when its name, full name or file has it
+const _bundleSearch = { text: '' };
+function bundleListed(g, q = _bundleSearch.text.trim().toLowerCase()) {
+  if (!q) return true;
+  return [g.name, g.fullName, g.source && g.source.label, g.source && g.source.file ? pathOf(g.source.file) : g.source && g.source.name,
+          ...(g.source && g.source.row ? Object.values(g.source.row) : [])]   // (a bundle table: any of its columns)
+    .some(x => x != null && String(x).toLowerCase().includes(q));
+}
 function makeStreamlineToolbar() {
   const tb = new ToolbarItem((_, bar) => {
-    const nVis = groups.filter(g => g.visible).length;
+    // (a search: the row acts on the bundles listed)
+    const list = groups.filter(g => bundleListed(g)), searching = list.length !== groups.length || !!_bundleSearch.text.trim();
+    const nVis = list.filter(g => g.visible).length;
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.className = 'dt-check';
-    cb.checked = nVis === groups.length;
-    cb.indeterminate = nVis > 0 && nVis < groups.length;
-    cb.title = 'switch all bundles on (all on: all off)';
+    cb.checked = list.length > 0 && nVis === list.length;
+    cb.indeterminate = nVis > 0 && nVis < list.length;
+    cb.title = searching ? 'switch the bundles listed on (all on: all off)' : 'switch all bundles on (all on: all off)';
     cb.addEventListener('click', e => e.stopPropagation());
     cb.addEventListener('change', () => {
-      const on = nVis < groups.length;
-      for (const g of groups) if (g.item && g.item.visible !== on) g.item.visible = on;
+      const on = nVis < list.length;
+      for (const g of list) if (g.item && g.item.visible !== on) g.item.visible = on;
       dataStore.refresh();
     });
-    const nFoc = groups.filter(g => g.focus).length;
-    const allFoc = nFoc === groups.length;
+    const nFoc = list.filter(g => g.focus).length;
+    const allFoc = list.length > 0 && nFoc === list.length;
     const fb = makeFocusButton(allFoc, () => {
       const on = !allFoc;
-      for (const g of groups) g.focus = on;
+      for (const g of list) g.focus = on;
       focusChanged();
     }, allFoc ? 'all bundles focused — click: dim all' : 'focus all bundles (draw all solid)');
     if (!allFoc && nFoc > 0) fb.classList.add('mixed');
     const lbl = document.createElement('span');
     lbl.className = 'dt-toolbar-lbl';
-    lbl.textContent = 'all ' + groups.length.toLocaleString() + (groups.length === 1 ? ' bundle' : ' bundles');
+    lbl.textContent = searching ? list.length.toLocaleString() + ' of ' + groups.length.toLocaleString() + ' bundles'
+      : 'all ' + groups.length.toLocaleString() + (groups.length === 1 ? ' bundle' : ' bundles');
     if (groupChain.length) lbl.title = 'grouped by ' + groupChain.map(k => k === 'file' || k === 'bundle' ? k : k.slice(2)).join(' › ');
     const spacer = document.createElement('span');
     spacer.style.flex = '1';
@@ -11040,7 +12022,12 @@ function makeStreamlineToolbar() {
   });
   // » : GROUP·BY (and COLOR·PER)
   // below it, always: HIERARCHY » (GROUP·BY, COLOR·PER), folding as ANATOMY's MASKING »
-  tb.buildBelow = (_, el) => buildHierarchyPanel(el);
+  tb.buildBelow = (_, el) => {
+    if (groups.length > LIST_SEARCH_MIN) el.appendChild(listSearchRow(_bundleSearch, 'q', 'search bundles', _bundleSearch.text, v => {
+      _bundleSearch.text = v; registerTrckItem();
+    }));
+    buildTractGroupControls(el);   // (HIERARCHY » is gone: buildHierarchyPanel stays unused)
+  };
   return tb;
 }
 
@@ -11053,6 +12040,7 @@ function registerTrckItem() {
   const leafRow = (g, i) => {
     const bi = new BundleItem(g.name, i, isBundle ? rgbRawToHex(g.color) : null);
     g.item = bi;
+    if (q) bi.labelMark = q;
     bi._visible = g.visible;
     bi.tooltip = g.fullName + (g.fullName !== g.source.name ? '\n' + g.source.name : '')
                + (g.source.pending ? '\nnot read yet: switch it on to read it' : g.source.every > 1 ? '\nevery ' + ordinal(g.source.every) + ' streamline read (to fit in memory)' : '');
@@ -11064,6 +12052,7 @@ function registerTrckItem() {
       if (visible) hiddenBundleIndices.delete(k); else hiddenBundleIndices.add(k);
       resetProbeSelection();   // (the selection is of what was shown: all shown again)
       if (!visible && probeOn && groups.every(x => !x.visible)) setProbeOn(false);   // (nothing left to probe)
+      if (visible && g.source.startOff) { g.source.startOff = false; updateTractBox(); recomputeView({ reframe: false }); }   // (switched on once: new rows of it start on; its streamlines count for the view, which stays)
       if (visible && g.source.pending) readPendingSource(g.source);
       scheduleUpdateProbe(); // batched: "all"/"none" switch every group at once — one rebuild, not N
     };
@@ -11071,7 +12060,7 @@ function registerTrckItem() {
     // changing the group's color array in place is enough to recolor it.
     bi.onColorChange = (_, hex) => setBundleColor(g, hex, false);
     // DATA panel: the focus icon adds to / removes from the focused set.
-    if (g.focus === undefined) g.focus = true; // new bundles start focused (solid)
+    if (g.focus === undefined) g.focus = !g.source.dim; // new bundles start focused (solid) — dimmed: a bundle table's opacity below 0.9
     bi.focused = !!g.focus;
     bi.onFocusToggle = () => toggleFocus(g);
     bi.onInfo = () => showBundleHeader(g);
@@ -11086,9 +12075,34 @@ function registerTrckItem() {
     const it = new BundleGroupItem(node.name);
     node.item = it;
     const st = node.state;
-    Object.defineProperty(it, 'collapsed', { get: () => !!st.collapsed, set: v => { st.collapsed = v; }, configurable: true });
+    if (q) it.labelMark = q;
+    if (node.flat) {   // a pathway: one row, its bundles (sides) as switches
+      it.flat = true;
+      it.rowExtras = () => {
+        const box = document.createElement('span'); box.className = 'dt-sides';
+        const bt = bundleTableOf(), fc = bt && bundleFlatCol(bt), cols = bt && fc ? bt.order[fc] : [];
+        const used = cols.filter(c => groups.some(g => g.path.some(x => x.k === 'file' && x.side === c)));
+        const sideOf = g => { const x = g.path.find(y => y.k === 'file'); return x && x.side; };
+        for (const c of (used.length ? used : node.leaves.map(sideOf))) {
+          const g = node.leaves.find(x => sideOf(x) === c);
+          const b = document.createElement('span');
+          b.className = 'dt-side' + (g ? (g.visible ? ' on' : '') : ' none');
+          b.textContent = g ? String(c) : '';
+          if (g) {
+            b.dataset.tip = node.name + ', ' + c + (g.visible ? ' — click: off' : ' — click: on') + (g.source.pending ? ' (read when switched on)' : '');
+            b.addEventListener('click', e => { e.stopPropagation(); if (g.item) g.item.visible = !g.visible; dataStore.refresh(); });
+          }
+          box.appendChild(b);
+        }
+        return box;
+      };
+    } else if (node.k && (node.k.startsWith('t:') || node.k.startsWith('f:')) && node.depth === 0) {
+      // a GROUP·BY row, as a region list's: all 78 Left bundles
+      it.label = 'all ' + node.leaves.length.toLocaleString() + ' ' + node.name + (node.leaves.length === 1 ? ' bundle' : ' bundles');
+    }
+    Object.defineProperty(it, 'collapsed', { get: () => !!st.collapsed && !q, set: v => { st.collapsed = v; }, configurable: true });
     proxySettingsOpen(it, st);
-    for (const c of node.children) it.addChild(c.children ? nodeRow(c) : leafRow(c, groups.indexOf(c)));
+    for (const c of node.children) if (listed(c)) it.addChild(c.children ? nodeRow(c) : leafRow(c, groups.indexOf(c)));
     if (isBundle) it.stripColors = node.leaves.map(g => rgbRawToHex(g.color));
     it.tooltip = node.name + ' · ' + node.leaves.length + ' bundles' + (st.filters.length ? '\nconditions (FILTER·BY) for all of them' : '');
     it.tag = st.filters.length ? '⏷ ' + st.filters.length : null;
@@ -11103,7 +12117,12 @@ function registerTrckItem() {
     Object.defineProperty(it, 'buildSettings', { get: () => node.leaves.some(g => fieldRecsOf(g).length) ? build : null, set() {}, configurable: true });
     return it;
   };
-  const rows = groupTree.map(c => c.children ? nodeRow(c) : leafRow(c, groups.indexOf(c)));
+  // SEARCH: only the bundles whose name (or file) has the text, and the
+  // groups above them, unfolded
+  const q = _bundleSearch.text.trim().toLowerCase();
+  const listed = node => node.children ? node.children.some(listed) : bundleListed(node, q);
+  const rowOf = c => c.children ? nodeRow(c) : leafRow(c, groups.indexOf(c));
+  const rows = groupTree.filter(listed).map(rowOf);
   // (one group, nothing to group by: its own row says it all)
   dataStore.streamlineToolbar = groups.length > 1 || groupVariables().size ? makeStreamlineToolbar() : null;
   dataStore.setStreamlines(rows);
@@ -11450,7 +12469,13 @@ function applyManifestFieldSettings() {
     // a condition's field: its data resource's file (fieldFile, when "field"
     // named a resource of the package), else the name in a .dqz header
     const baseName = f => String(f).split('/').pop();
-    const fits = (r, c) => c.fieldFile ? baseName(r.file.name) === baseName(c.fieldFile) : fieldName(r) === c.field;
+    // (by path: lh/x.dqz and rh/x.dqz are two files — the manifest's path is
+    // relative to it, so it ends the file's path in the drop)
+    const fits = (r, c) => {
+      if (!c.fieldFile) return fieldName(r) === c.field;
+      const have = pathOf(r.file), want = joinPath('', c.fieldFile);
+      return have === want || have.endsWith('/' + want) || (!r.file.relPath && baseName(have) === baseName(want));
+    };
     const all = [...fs.filterBy, ...(fs.colorBy ? [fs.colorBy] : [])];
     // (wait while a named field is still being attached)
     if (all.some(c => !recs.some(r => fits(r, c)) && dqzChildRecords.some(r => r.status === 'pending' && fits(r, c)))) continue;
@@ -12488,7 +13513,7 @@ async function addMarkerFiles(list, { hints = new Map(), missing = [] } = {}) {
       pkg = await readPackage(json, { name: stripPathExt(file.name), getText });
       rememberPackage(json, file);   // (its file resources' sources and licenses, for their ⓘ)
       sets = pointTables(pkg).map(t => pointSet(pkg, t));
-      if (!sets.length && !regionTables(pkg).length) throw new Error('no table with a point geometry');
+      if (!sets.length && !regionTables(pkg).length && ![...pkg.tables.values()].some(t => t.geometry && t.geometry.bundle)) throw new Error('no table with a point geometry');
     } catch (e) { errors.push(file.name + ':\n' + ((e && e.message) || e)); continue; }
     if (pkg.warnings.length) console.warn(file.name + ':\n' + pkg.warnings.join('\n'));
     // Re-dropping the same file (path and name) replaces it.
@@ -12513,6 +13538,23 @@ async function addMarkerFiles(list, { hints = new Map(), missing = [] } = {}) {
   render3D();
 }
 
+// The markers passing the conditions and the search (rec.search: in a
+// marker's id or any of its text or category values) — 1: shown; null: all.
+function markerMaskOf(rec, filters) {
+  const mask = markerFilterMask(rec.set, filters), q = (rec.search || '').trim().toLowerCase();
+  if (!q) return mask;
+  const { set } = rec, n = set.markers.n, out = mask || new Uint8Array(n).fill(1);
+  const cols = [];
+  for (const p of set.props.values()) {
+    const vals = set.markers.values[p.name];
+    if (!vals || (p.type !== 'text' && p.type !== 'categorical')) continue;
+    const name = p.type === 'categorical' ? new Map(p.legend.map(e => [e.value, String(e.name ?? e.value).toLowerCase()])) : null;
+    cols.push(i => { const v = vals[i]; return v != null && (name ? (name.get(v) ?? String(v).toLowerCase()) : String(v).toLowerCase()).includes(q); });
+  }
+  const ids = set.markers.ids;
+  for (let i = 0; i < n; i++) if (out[i] && !((ids && ids[i] != null && String(ids[i]).toLowerCase().includes(q)) || cols.some(f => f(i)))) out[i] = 0;
+  return out;
+}
 // (Re)builds a markers file's 3D meshes from its current style.
 function buildMarkerGroup(rec) {
   let materials = null;
@@ -12522,7 +13564,7 @@ function buildMarkerGroup(rec) {
   const ov = rec.overlay;
   const style = ov && ov.color_by ? { ...rec.style, color_by: ov.color_by, window: undefined } : rec.style;
   const filters = ov && ov.filters.length ? [...rec.filters, ...ov.filters] : rec.filters;
-  rec.mask = markerFilterMask(rec.set, filters);
+  rec.mask = markerMaskOf(rec, filters);
   const resolved = resolveMarkerStyle(rec.set, style, markerColormap(style.colormap), rec.mask);
   // rows without a position (not placed, or their region's volume not there yet) aren't drawn
   const P = rec.set.markers.pos;
@@ -13131,7 +14173,7 @@ threeCanvas.addEventListener('pointerup', e => {
 // click / tap in a view. Dragging orbits (right: pans), pinching zooms; on
 // touch the menu opens above the finger, and pick radii are larger
 // (pickPx). A right-click alone does nothing.
-// Until the first menu, a hint follows the mouse in the 3D view.
+// Until the first click, a hint follows the mouse in the 3D view.
 threeCanvas.dataset.tip = 'click: pick a point · (i), or click it again: what is here';
 function ctxHintDone() { if (threeCanvas.dataset.tip) { delete threeCanvas.dataset.tip; hideTip(); } }
 // (shown again after a drag — rotating the view isn't the click it waits for)
@@ -13149,6 +14191,7 @@ var pick3D = null;   // the point last clicked in 3D: { h (what was there), ras,
 // "At last 3D click" open: it shows this point at once (no balloon); empty
 // space closes it. "At the cursor" open: closed, and the balloon as usual.
 function clickAt(clientX, clientY) {
+  ctxHintDone();   // (the hint: until the first click, for the rest of the session)
   if (_click3DClaim) { if (ctxMenu) hideBundleTooltip(true); _click3DClaim(clientX, clientY); return; }   // (a tool takes the clicks: landmarks)
   const h = collectHits(clientX, clientY);
   const unfold = h.marker ? ['markers', 'm:0'] : [];
@@ -13611,6 +14654,12 @@ function buildMarkerFilterSettings(rec, el) {
   title.className = 'dt-fields-title';
   title.textContent = 'FILTER·BY';
   box.appendChild(title);
+  // SEARCH: a long file's markers by id, text or category
+  if (set.markers.n > LIST_SEARCH_MIN) {
+    const sr = listSearchRow(rec, 'search', 'search markers', rec.search, t => { rec.search = t; refilter(); });
+    attachTip(sr, 'Show only markers whose id, or one of their text or category values, contains this text.');
+    box.appendChild(sr);
+  }
 
   for (const f of rec.filters) {
     const p = set.props.get(f.prop);
@@ -13624,7 +14673,7 @@ function buildMarkerFilterSettings(rec, el) {
     if (f.values) {
       const vals = set.markers.values[p.name];
       const counts = new Map(), totals = new Map();
-      const others = markerFilterMask(set, rec.filters.filter(x => x !== f));   // (null: no other filter)
+      const others = markerMaskOf(rec, rec.filters.filter(x => x !== f));   // (null: no other filter, no search)
       for (let i = 0; i < vals.length; i++) {
         const v = vals[i];
         if (v == null) continue;
@@ -14112,6 +15161,14 @@ resizeAll();
     });
   }
 
+  { // (i): about the loaded data (renderInfoPane)
+    const body = document.createElement('div');
+    body.className = 'lp-body info-body';
+    page.appendChild(body);
+    panes.info = body;
+  }
+  const infoTab = tabs.find(t => t.dataset.page === 'info'), infoMenu = document.querySelector('#main-menu .mm-info');
+  let infoSig = '', infoDrop = -1;
   const hasStreamlines = () => dataStore.streamlineItems.length > 0;
   let emptyTabs = {};
 
@@ -14126,7 +15183,8 @@ resizeAll();
   // (.cfg-section) with what follows it up to the next header
   const sectionEls = (pane, title) => {
     const t = title.toLowerCase();
-    const an = [...pane.querySelectorAll('.an-head')].find(h => h.textContent.trim().toLowerCase() === t);
+    if (t === '@list') { const l = pane.querySelector('.dt-root'); return l && l.getClientRects().length ? [l] : null; }   // (a tab's data list: TRACTS, MARKERS)
+    const an = [...pane.querySelectorAll('.an-head')].find(h => ((h.querySelector('.dt-label') || h).textContent).trim().toLowerCase() === t);
     if (an) return [an.closest('.an-sec')];
     const h = [...pane.querySelectorAll('.cfg-section')].find(x => x.textContent.trim().toLowerCase() === t);
     if (!h) return null;
@@ -14200,6 +15258,13 @@ resizeAll();
   }, true);
   function show() {
     const hasVolume = !!state.get('anat.file');
+    // (i): with a loaded package that says where its data come from — the first tab to open
+    const infos = infoShown();
+    infoTab.style.display = infoMenu.style.display = infos.length ? '' : 'none';
+    if (_infoNew && infos.length) { _infoNew = false; current = 'info'; folded = false; infoDrop = _dropSerial; }
+    if (current === 'info' && !infos.length) current = 'anatomy';
+    const sig = infoSigOf(infos);   // (also the counts: they grow while the data come in)
+    if (sig !== infoSig) { infoSig = sig; renderInfoPane(panes.info); }
     if (current === 'sections' && !hasStreamlines() && !hasVolume) current = 'probe';   // (nothing left to show there)
     panes.probe.querySelector('.probe-none-show').style.display = hasVolume ? '' : 'none';
     for (const t of tabs) t.classList.toggle('on', !folded && t.dataset.page === current);
@@ -14272,7 +15337,7 @@ resizeAll();
     if (!has.vol && !has.str && !has.mk) userPicked = false;
     const added = (has.vol && !had.vol) || (has.str && !had.str) || (has.mk && !had.mk);
     had = has;
-    if (added && (!userPicked || current === '3d' || current === '2d' || (current === 'tools' && !toolSel))) {   // (those aren't about data)
+    if (added && !(current === 'info' && infoDrop === _dropSerial) && (!userPicked || current === '3d' || current === '2d' || (current === 'tools' && !toolSel))) {   // (those aren't about data; (i), opened by this drop, stays)
       current = has.str ? (probeOn ? 'sections' : isBundle ? 'streamlines' : 'probe') : has.vol ? 'anatomy' : 'markers';
       folded = false;
     }

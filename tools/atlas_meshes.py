@@ -123,7 +123,9 @@ def surface(mask, origin, affine, iterations, passband, reduction, min_triangles
     if pd.GetNumberOfCells() == 0:
         return None
 
-    if passband > 0 and iterations > 0:
+    # windowed-sinc smoothing collapses very small surfaces (a few voxels) to degenerate
+    # triangles, so skip it when the surface is tiny
+    if passband > 0 and iterations > 0 and pd.GetNumberOfCells() >= 100:
         sm = vtk.vtkWindowedSincPolyDataFilter()
         sm.SetInputData(pd)
         sm.SetNumberOfIterations(iterations)
@@ -171,9 +173,9 @@ def surface(mask, origin, affine, iterations, passband, reduction, min_triangles
     else:
         T = vnp.vtk_to_numpy(polys.GetData()).reshape(-1, 4)[:, 1:]
     T = T.astype(np.uint32)
-    N = vnp.vtk_to_numpy(out.GetPointData().GetNormals()).astype(np.float32)
-    if len(T) == 0:
+    if len(T) == 0 or len(P) == 0:   # everything collapsed (tiny region): no surface
         return None
+    # (VTK's point normals are not needed: they are recomputed below from the winding)
     # outward: the enclosed volume (sum of signed tetrahedra) must be positive
     a, b, c = P[T[:, 0]].astype(float), P[T[:, 1]].astype(float), P[T[:, 2]].astype(float)
     if np.einsum('ij,ij->i', a, np.cross(b, c)).sum() < 0:

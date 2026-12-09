@@ -150,6 +150,39 @@ puts all its regions in 3D at once, or draws them all solid or glass.
 Values present in the volume but not in the table are listed under
 "other".
 
+**How the region list starts** (ours, in the region table's `style`):
+
+```json
+"style": {
+  "name_column": "name", "color_column": "color",
+  "opacity_column": "opacity",
+  "group_by": "lobe",
+  "flatten_by": "hemi"
+}
+```
+
+- `opacity_column`: which regions are shown from the start, and how.
+  `0` or empty: off; above 0 and below 0.9: glass; 0.9 and up: solid.
+  A row without a value takes its nearest group's (a group row's `1`
+  shows all regions below it). A table with any value above 0 makes its
+  label volume the one in use (PARCELLATION). The region list then opens
+  on what is shown: a group that holds some but not all of it opens, its
+  other members behind "(N more)"; a group shown whole stays folded. The
+  first search ends this start view. Without the column all regions start
+  off.
+- `group_by`: a column with few values (a lobe, the hemisphere); the list
+  becomes one foldable row per value (`▸ [x] ☀ all 24 Frontal regions`),
+  each with the hierarchy of its regions below it. A list (`["lobe",
+  "hemi"]`) is for more levels later; today the first column is used. Left
+  out: the hemisphere, when the regions have sides; `null`: no grouping.
+- `flatten_by`: a column of the table's primary key (with the key
+  `["acr", "hemi"]`: `"hemi"`). Rows that differ only in this column are one
+  row — regions and groups alike — with a switch per value (`L R M`); its
+  checkbox and sun act on all of them. A column outside the key: not
+  flattened (a note in the console).
+
+Both can be changed in the viewer (GROUP·BY, FLATTEN·BY above the list).
+
 The label volume is found by the `path` of the resource named in
 `volume`: a loaded volume with that file name (in the same drop, or loaded
 later).
@@ -192,7 +225,8 @@ version 1.
 
 New: `"color_column": "color"`, a column holding each row's own color
 (`[r, g, b]` or `"#rrggbb"`), as an atlas gives every region its color; and
-for a region table `"name_column"` (see *Geometry*).
+for a region table `"name_column"`, `"opacity_column"`, `"group_by"` and
+`"flatten_by"` (see *Geometry*).
 
 ## Example 1: markers
 

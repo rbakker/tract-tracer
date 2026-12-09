@@ -144,6 +144,8 @@ function parseManifestView(v) {
 //   a tractogram: a path ending in .tck, .trk, .dqz, .tt(.gz); "color" (ours), "title";
 //     "visible" (ours): false — starts off, and is only read when switched on;
 //     "filter_by", "color_by" (ours): FILTER·BY conditions and COLOR·BY on its data fields;
+//     its row in a bundle table (bundleTablesOf): its name, color and
+//     visibility at the start, and what it can be grouped by;
 //   "role": "data" — a .dqz data file of a tractogram; "sidecar" — a
 //     volume's JSON sidecar: listed for completeness, paired by the app itself;
 //   a markers file: a path ending in .markers.json, or "role": "markers"
@@ -163,6 +165,7 @@ export function manifestFromPackage(obj) {
   const byName = new Map(res.filter(r => r && r.name).map(r => [r.name, r]));
   const labelVols = new Set(res.filter(r => r && r.geometry && r.geometry.region && r.geometry.region.volume).map(r => r.geometry.region.volume));
   const volumes = [], bundles = [], markers = [];
+  const btabOf = bundleTablesOf(res);   // (a bundle table: per tractogram resource its row)
   res.forEach((r, i) => {
     if (!r || typeof r !== 'object') throw `datapackage.json resources[${i}] is not an object`;
     if (typeof r.path !== 'string') return;   // an inline table
@@ -236,12 +239,77 @@ export function manifestFromPackage(obj) {
         for (const k of ['from', 'to']) if (c[k] != null && !Number.isFinite(c[k])) throw `${where}: "color_by": "${k}" must be a number`;
         colorBy = fieldRef(c);
       }
-      bundles.push({ file, color, name, visible: r.visible !== false, filterBy, colorBy });
+      // its row in a bundle table: name, color and start visibility from it
+      const hit = btabOf.get(r.name);
+      let visible = r.visible !== false, dim = false, label = name;
+      if (hit) {
+        const { row, btab } = hit, st = btab.style;
+        const txt = k => (k && row[k] != null && String(row[k]).trim() !== '' ? String(row[k]).trim() : null);
+        const nm = txt(st.name_column), side = txt(btab.sideCol);
+        if (nm) label = side ? nm + ' (' + side + ')' : nm;
+        const c = txt(st.color_column);
+        if (c) { const cc = normalizeManifestColor(c); if (cc) color = cc; }
+        if (st.opacity_column) {
+          const o = +txt(st.opacity_column);
+          const op = Number.isFinite(o) ? Math.min(1, Math.max(0, o)) : 0;
+          visible = op > 0; dim = op > 0 && op < 0.9;
+        }
+      }
+      bundles.push({ file, color, name: label, visible, dim, row: hit ? hit.row : null, btab: hit ? hit.btab : null, filterBy, colorBy });
     }
   });
   let view = null;
   try { view = parseManifestView(obj.view); } catch (e) { throw String(e).replace(/^index\.json/, 'datapackage.json'); }
   return { type: 'datapackage', version: 1, bundles, volumes, markers, view, package: obj };
+}
+
+// BUNDLE TABLES: a table resource with "geometry": { "bundle": { "tractogram":
+// "<column>" } } — one row per tractogram resource, that column holding the
+// resource's "name"; its other columns describe the bundle (pathway, side,
+// origin, target, system …) and its "style" names how to show it
+// (name_column, color_column, opacity_column, group_by, flatten_by; as a
+// region table's). Inline "data" only (rows as lists under a header row, or
+// as objects). → Map resource name → { row: { column: value }, btab }.
+function bundleTablesOf(res) {
+  const out = new Map();
+  for (const t of res) {
+    const g = t && t.geometry && t.geometry.bundle;
+    if (!g) continue;
+    const where = `datapackage.json table "${t.name}"`;
+    if (typeof g.tractogram !== 'string') throw `${where}: geometry.bundle.tractogram must name the column holding the tractogram resources' names`;
+    if (!Array.isArray(t.data)) { console.warn(`${where}: a bundle table is read from inline "data" only (for now) — not used`); continue; }
+    const fields = t.schema && Array.isArray(t.schema.fields) ? t.schema.fields.map(f => f && f.name) : null;
+    let cols, rows;
+    if (t.data.length && Array.isArray(t.data[0])) {
+      const head = t.data[0].map(String);
+      const isHead = fields ? head.join('\u0000') === fields.join('\u0000') : true;
+      cols = isHead ? head : fields;
+      rows = (isHead ? t.data.slice(1) : t.data).map(a => Object.fromEntries(cols.map((c, j) => [c, a[j]])));
+    } else { rows = t.data.filter(o => o && typeof o === 'object'); cols = fields || [...new Set(rows.flatMap(Object.keys))]; }
+    if (!cols.includes(g.tractogram)) throw `${where}: geometry.bundle.tractogram "${g.tractogram}" is not a column`;
+    const style = t.style && typeof t.style === 'object' ? t.style : {};
+    const pk = t.schema && Array.isArray(t.schema.primaryKey) ? t.schema.primaryKey.map(String) : (t.schema && typeof t.schema.primaryKey === 'string' ? [t.schema.primaryKey] : []);
+    const fld = t.schema && Array.isArray(t.schema.fields) ? t.schema.fields : [];
+    // values of a column in their order: its categories, then the rest A–Z
+    // (numbers in a value by their size: BA4 before BA11)
+    const order = {};
+    for (const c of cols) {
+      const f = fld.find(x => x && x.name === c), cats = f && Array.isArray(f.categories) ? f.categories.map(x => x && typeof x === 'object' ? x.value : x).map(String) : [];
+      const rest = [...new Set(rows.map(r => r[c]).filter(v => v != null && v !== '').map(String))].filter(v => !cats.includes(v))
+        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+      order[c] = [...cats, ...rest];
+    }
+    // the side column: flatten_by if it is one, else a column named hemi / side / hemisphere
+    const sideCol = [style.flatten_by, 'hemi', 'hemisphere', 'side'].find(c => c && cols.includes(c)) || null;
+    const btab = { name: t.name, title: t.title || t.name, cols, rows, style, pk, order, sideCol, tractCol: g.tractogram };
+    for (const r of rows) {
+      const k = r[g.tractogram];
+      if (k == null || k === '') continue;
+      if (out.has(String(k))) console.warn(`${where}: tractogram "${k}" has more than one row — the first is used`);
+      else out.set(String(k), { row: r, btab });
+    }
+  }
+  return out;
 }
 
 export function parseManifest(obj) {
@@ -335,6 +403,7 @@ export async function resolveBundleColors({ tractFiles, manifestFile }) {
     // the missing-file throw below still fires either way, this just
     // avoids a raw TypeError pre-empting that nicer, user-facing message.
     return { file: f, color: b.color || autoColors[i], name: b.name || stripPathExt(f ? f.name : b.file), visible: b.visible !== false,
+             dim: !!b.dim, row: b.row || null, btab: b.btab || null,
              filterBy: b.filterBy || null, colorBy: b.colorBy || null };
   });
   if (missing.length) throw `${manifest.type === 'datapackage' ? 'datapackage.json' : 'index.json'} references file(s) not present in the drop: ${[...new Set(missing)].join(', ')}`;

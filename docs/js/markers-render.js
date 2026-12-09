@@ -155,7 +155,8 @@ function makeLabelMaterial(uniforms) {
 }
 let _quad = null;
 function quadGeometry() { return _quad || (_quad = new THREE.PlaneGeometry(1, 1)); }
-// The count labels of the drawn markers with a count above 1 (wanted(j): which).
+// The count labels of the drawn markers with a count above 1 (wanted(j): which;
+// not the dimmed ones — with a spotlight on, the counts are the lit markers').
 function makeLabelMesh(inst, material, wanted) {
   const chars = [];
   for (let j = 0; j < inst.n; j++) {
@@ -382,7 +383,7 @@ export function makeMarkerGroup(set, resolved, materials = null, linkResolved = 
   const labelMaterial = (materials && materials.labelMaterial) || makeLabelMaterial(material.uniforms);
   group.userData.labelMaterial = labelMaterial;
   for (const wantBase of [false, true]) {
-    const lm = makeLabelMesh(inst, labelMaterial, j => isBase(j) === wantBase);
+    const lm = makeLabelMesh(inst, labelMaterial, j => isBase(j) === wantBase && !inst.dim[j]);   // (dimmed: no count)
     if (!lm) continue;
     lm.userData.isBase = wantBase;
     lm.onBeforeRender = renderer => {

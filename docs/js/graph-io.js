@@ -237,7 +237,9 @@ export async function readPackage(obj, { name = 'graph', getText = async () => n
     } else if (g.region) {
       if (!g.region.index || !t.col.has(g.region.index)) fail(`table "${t.name}": geometry.region.index must name a column`);
       if (g.region.volume && !files.has(g.region.volume)) warnings.push(`table "${t.name}": its label volume "${g.region.volume}" is not a resource of the package`);
-    } else fail(`table "${t.name}": geometry needs "point" or "region"`);
+    } else if (g.bundle) {   // (a bundle table: read by bundle-io.js, with the tractograms)
+      if (!g.bundle.tractogram || !t.col.has(g.bundle.tractogram)) fail(`table "${t.name}": geometry.bundle.tractogram must name a column`);
+    } else fail(`table "${t.name}": geometry needs "point", "region" or "bundle"`);
   }
   return { meta: attributionOf(obj), name: typeof obj.name === 'string' ? obj.name : name, title: typeof obj.title === 'string' && obj.title ? obj.title : (typeof obj.name === 'string' ? obj.name : name),
            description: typeof obj.description === 'string' ? obj.description : '', profile: obj.$schema || null, tables, files, warnings, view: obj.view || null, raw: obj };
@@ -463,7 +465,21 @@ export function regionLut(pkg, table) {
     map.set(nd.index, { name: nd.name, r: c[0], g: c[1], b: c[2], a: 1 });
     if (nd.index > maxIndex) maxIndex = nd.index;
   }
-  const roots = nodes.filter(nd => nd.parent < 0);
+  // ORDER: each level by the smallest region value below it (a group: its
+  // first region) — so an atlas's own numbering decides, and a left/right
+  // pair (2, 3) sits together wherever the table lists its group rows.
+  // Without any value below: after the others, in the table's order.
+  const first = new Map();
+  const firstOf = nd => {
+    if (first.has(nd)) return first.get(nd);
+    let m = nd.index != null ? nd.index : Infinity;
+    for (const c of nd.children) m = Math.min(m, firstOf(c));
+    first.set(nd, m);
+    return m;
+  };
+  const order = list => list.sort((a, b) => (firstOf(a) - firstOf(b)) || (a.row - b.row));
+  for (const nd of nodes) if (nd.children.length > 1) order(nd.children);
+  const roots = order(nodes.filter(nd => nd.parent < 0));
   return { map, maxIndex, tree: { nodes, roots, byIndex, nameColumn: nameCol, table: table.name } };
 }
 function autoColorOf(i) { const h = ((i * 137.50776405003785) % 360) / 360, s = 0.65, l = 0.55;

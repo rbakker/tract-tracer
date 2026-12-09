@@ -406,13 +406,15 @@ class DataTreeView {
                   + (item.dimmed ? ' dt-dim' : '') + (item.isError ? ' dt-err' : '');
     row.style.paddingLeft = this._indent(depth, topDepth) + 'px';
 
-    const hasChildren = item.children.length > 0;
+    // (flat: a row standing for the rows below it — a pathway and its sides —
+    // drawn as one, its children not listed: item.rowExtras gives its switches)
+    const hasChildren = item.children.length > 0 && !item.flat;
     const caret = document.createElement('span');
     // (a streamline tree's leaf keeps an empty caret column when it sits
     // among or under rows that have one: its checkbox then lines up
     // one step right of its parent's, not left of it)
     const keepCaret = !hasChildren && item.category === 'streamlines' && item.parent
-      && (depth > topDepth || item.parent.children.some(c => c.children.length));
+      && (depth > topDepth || item.parent.children.some(c => c.children.length && !c.flat));
     caret.className = 'dt-caret' + (hasChildren ? '' : keepCaret ? ' dt-caret-blank' : ' dt-caret-empty');
     caret.textContent = hasChildren ? (item.collapsed ? '▸' : '▾') : '';
     if (hasChildren) {
@@ -529,7 +531,14 @@ class DataTreeView {
 
     const label = document.createElement('span');
     label.className = 'dt-label';
-    label.textContent = item.label;
+    // labelMark: a search, marked in the name
+    const at = item.labelMark ? String(item.label).toLowerCase().indexOf(item.labelMark) : -1;
+    if (at < 0) label.textContent = item.label;
+    else {
+      const m = document.createElement('span'); m.className = 'dt-hit';
+      m.textContent = String(item.label).slice(at, at + item.labelMark.length);
+      label.append(String(item.label).slice(0, at), m, String(item.label).slice(at + item.labelMark.length));
+    }
     label.title = item.tooltip || item.label;
 
     let tag = null;
@@ -559,6 +568,7 @@ class DataTreeView {
     if (focusBtn) row.appendChild(focusBtn);
     if (swatch) row.appendChild(swatch);
     row.appendChild(label);
+    if (item.rowExtras) row.appendChild(item.rowExtras(item));
     if (tag) row.appendChild(tag);
     row.appendChild(menuBtn);
     if (item.onInfo) row.appendChild(makeInfoButton(() => item.onInfo(item), item.infoTitle || 'info')); // help-like: at the end

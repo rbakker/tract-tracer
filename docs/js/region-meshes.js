@@ -7,6 +7,7 @@
 // The set works like the streamline bundles' focus:
 //   · a region in the set is drawn solid (focused) or as glass (dimmed);
 //   · toggleFocus (the sun): adds a region (focused), then flips solid/glass;
+//     setFocus(values, focus): several at once;
 //   · solo (the spotlight): only this one solid, all others glass — or,
 //     when it already is, all solid again;
 //   · setMember (the card's checkmark): add (solid) or remove.
@@ -483,6 +484,16 @@ export class RegionMeshes {
     const e = this.set.get(v);
     if (!e) this._add(v, true); else { e.focus = !e.focus; this._style(v); }
     this._changed();
+  }
+  // several at once: solid (focus true) or glass — the ones in the set (one update)
+  setFocus(values, focus) {
+    let any = false;
+    for (const v of values) {
+      const e = this.set.get(v);
+      if (!e || e.focus === !!focus) continue;
+      e.focus = !!focus; this._style(v); any = true;
+    }
+    if (any) this._changed();
   }
   // the spotlight: only v solid (added if needed) — or all solid again
   solo(v) {

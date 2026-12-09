@@ -114,7 +114,7 @@ A resource whose `path` ends in `.nii`, `.nii.gz`, `.mif` or `.webm`.
 | `role` | **ours** | `"anat"` (default), `"label"` or `"mask"`; also `"label"` when a region table places its regions in it |
 | `labels` | **ours** | the `name` of the lookup-table resource for **this** volume (with `"label"`) |
 | `mask` | **ours** | the `name` of a mask volume of the package, applied to this volume from the start |
-| `visible` | **ours** | a label volume: `true`, or a list of regions, shown from the start (see below) |
+| `visible` | **ours** | a label volume: `true`: in use, all its regions shown from the start (see below) |
 | `meshes` | **ours** | a label volume: the `name` of a `.glb` resource with its regions' surfaces (see below) |
 | `space` | **ours** | its coordinate space, if it differs from the package's |
 
@@ -137,15 +137,23 @@ a brain mask opens showing the brain. The user can switch the mask off or
 choose another. The mask and the volume only need to share world space,
 not the same grid. Several volumes can share one mask.
 
-**`visible`: regions shown from the start** (label volumes). By default a
-label volume is loaded but its regions are off. With `"visible": true` it
-becomes the label volume the app works with (as if chosen under
-PARCELLATION), and all its regions are shown: as surfaces in 3D, and
-filled in the sections. A list shows some of them; each item is a region
-value (`17`), a region name from its lookup table (`"Left-Hippocampus"`),
-or a group of its hierarchy (`"frontal lobe"`: all regions in it). Names
-are matched without regard to case; an item that matches nothing gives a
-warning in the console. `false` is the same as leaving it out.
+A **fuzzy mask** gives a smooth edge instead of the mask's voxel steps:
+a probability map such as TemplateFlow's `*_desc-brain_probseg.nii.gz`,
+or a smoothed binary mask. Each voxel then weighs by the mask's value, and
+the edge lies where the mask is 0.5. A mask is taken as fuzzy when it isn't
+a label volume and its values are 0–1 with values in between, or when its
+name says so (`probseg`, `prob`, `probability`, `fuzzy`, `soft` as a word
+part) — then 0 to its maximum, the edge at half of it. Any other mask is
+"not 0".
+
+**`visible`: shown from the start** (label volumes). `true`: it becomes
+the label volume the app works with (as if chosen under PARCELLATION),
+with all its regions shown: as surfaces in 3D, and filled in the sections.
+`false` is the same as leaving it out. *Which* regions start shown, and
+solid or glass, is the region table's: its `style.opacity_column`
+(`graph-format.md` › *Geometry*) — a table with such a column needs no
+`visible` here. (A list of regions here is no longer read: the console
+says so.)
 
 **`meshes`: region surfaces made beforehand** (label volumes). Without
 them the app builds each region's surface in the browser when it is first
@@ -335,7 +343,47 @@ Data copied from elsewhere keeps its credit through the standard Data
 Package properties: `sources`, `licenses`, `contributors`, `id`, and
 **ours** `citation`. They go on the package and on each resource. The
 viewer shows them in an item's ⓘ, the item's own first, then its package's,
-with links. See *Attribution* in `graph-format.md` for the details and the
+with links. A package that has any of them (its terms) also gets the
+**ⓘ tab**: the first tab of the left column, opened when the package is
+loaded — an invitation to the data, per package:
+
+1. its `title`;
+2. what to explore: its **`highlights`** (ours), else one line per kind of
+   data ("Explore 165 brain structures", "… fibre bundles", "… markers"),
+   each a link to its place in the tabs;
+3. its `description`, as the introduction — Markdown (as the Data Package
+   standard allows): paragraphs, `#` headings, lists, `**bold**`,
+   `*italic*`, `` `code` ``, `[links](https://…)`;
+4. "Please cite": its `citation`, with a copy button (a DOI in it links to
+   doi.org);
+5. **Terms of use »** (folded): its licenses, sources, contributors (a
+   contributor's `email` as a mail link), `homepage`, `id`, `version`; then
+   "Also included": the resources with terms of their own — those with the
+   same `licenses`, `citation`, `sources` and `contributors` merged into
+   one entry, named after their first source's `title` (so give the files
+   of one third-party source the same terms, to the letter);
+6. **Release notes »** (folded): the package's `README.md` (or `README`,
+   `README.txt`), next to `datapackage.json`, as Markdown — how the data
+   were converted, what changed.
+
+A package without terms gets no ⓘ tab.
+
+```json
+"highlights": [
+  { "text": "Explore {count} subcortical structures, from thalamic nuclei to nigrosomes", "show": "focus-labels" },
+  { "text": "Follow {bundle_count} curated fibre pathways", "show": "tracts" },
+  { "text": "Zoom into the 100 µm ex-vivo template", "show": "template" }
+]
+```
+
+`show` (optional): a resource's `name` — a label volume opens under
+PARCELLATION (and is put in use), an image volume is shown (IMAGE VOLUME), a
+tractogram or markers file opens its tab — or `"regions"`, `"tracts"`,
+`"markers"`. In `text`, counted from what is loaded: `{count}` (of the
+line's `show`), `{region_count}`, `{bundle_count}`, `{streamline_count}`,
+`{marker_count}`; another `{…}` stays as written (and the console says so).
+
+The tab lists the packages with files still loaded. See *Attribution* in `graph-format.md` for the details and the
 mapping from a BIDS `dataset_description.json`.
 
 ### Validation
@@ -421,10 +469,18 @@ So, for packages meant to be added together:
 
 A label volume's lookup table is found by the first rule that applies:
 
-1. the manifest names it in that volume's `labels`;
-2. its name without extension equals the volume's name without extension
+1. a region table in the manifest places its regions in that volume
+   (`geometry.region.volume`, `graph-format.md` › *Geometry*): its names,
+   colours and hierarchy win over any other lookup table;
+2. the manifest names it in that volume's `labels`;
+3. its name without extension equals the volume's name without extension
    (`brain_seg.txt` ↔ `brain_seg.nii.gz`);
-3. otherwise the user is asked.
+4. otherwise the user is asked.
+
+With rule 1 or 2 the choice is the manifest's: the volume's settings show
+no lookup-table selector. A plain lookup table that a region table
+overrules may stay in the package (other software can read it) or be
+left out, with the volume's `labels`.
 
 Formats:
 
