@@ -1557,7 +1557,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-12-10f');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-10i');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -1630,13 +1630,28 @@ function tEnd() {
 // and vr actually exist, but these generic catches are useful from the
 // very first line of app code onward.
 const glCrashBanner = document.getElementById('gl-crash-banner');
+// LEAVING THE PAGE with data loaded (Backspace in Firefox, a swipe or the
+// mouse's back button, a reload, closing the tab): the browser asks first —
+// in its own words. Nothing loaded: no question.
+let _leaveOk = false;
+window.addEventListener('beforeunload', e => {
+  if (_leaveOk) return;
+  let loaded = false;
+  try {
+    loaded = (typeof dataStore !== 'undefined' && dataStore && (dataStore.anatomyItems.length || dataStore.parcellationItems.length
+      || dataStore.streamlineItems.length || dataStore.markerItems.length)) || (typeof trckParents !== 'undefined' && trckParents.length > 0);
+  } catch (err) { loaded = false; }
+  if (!loaded) return;
+  e.preventDefault();
+  e.returnValue = '';   // (older browsers want it set)
+});
 function showCrashBanner(text) {
   glCrashBanner.innerHTML = '';
   const msg = document.createElement('span');
   msg.textContent = text;
   const btn = document.createElement('button');
   btn.textContent = 'RELOAD';
-  btn.addEventListener('click', () => location.reload());
+  btn.addEventListener('click', () => { _leaveOk = true; location.reload(); });   // (a reload asked for: no "leave site?")
   glCrashBanner.appendChild(msg);
   glCrashBanner.appendChild(btn);
   glCrashBanner.style.display = 'flex';
@@ -3426,16 +3441,19 @@ function pickVirtualProbe(clientX, clientY, wCut, opts = {}) {
   const o = _vpO.toArray(), d = _vpD.toArray();
   const ss = [];   // positions along the line of the points in the cylinder
   let tMin = Infinity;
+  // (only the streamlines shown: a hidden bundle in front doesn't take the probe)
+  const hid = streamlineBundleId && hiddenBundleIndices.size ? id => hiddenBundleIndices.has(streamlineBundleId[id]) : null, F = streamFilterMask();
+  const shownId = id => !(hid && hid(id)) && !(F && !F[id]);
   const take = (x, y, z) => {
     const px = x - o[0], py = y - o[1], pz = z - o[2];
     const t = px * d[0] + py * d[1] + pz * d[2];
     if (t > 0 && px * px + py * py + pz * pz - t * t <= R2) { ss.push(t); if (t < tMin) tMin = t; }
   };
   if (ends) {
-    for (const t of allStreamlines) {
-      const n = t.length / 3; if (n < 1) continue;
+    allStreamlines.forEach((t, id) => {
+      const n = t.length / 3; if (n < 1 || !shownId(id)) return;
       take(t[0], t[1], t[2]); if (n > 1) take(t[3 * n - 3], t[3 * n - 2], t[3 * n - 1]);
-    }
+    });
   } else {
     // the streamline points: spheres along the line (radius 1.12 R, one per R) cover the cylinder
     if (!_vpBox || _vpBox.pts !== allPts) {
@@ -3458,6 +3476,7 @@ function pickVirtualProbe(clientX, clientY, wCut, opts = {}) {
       for (const pi of gridIdx.queryRadius(o[0] + t * d[0], o[1] + t * d[1], o[2] + t * d[2], 1.12 * R)) {
         if (_vpMark[pi]) continue;
         _vpMark[pi] = 1; marked.push(pi);
+        if (streamlineLookup && !shownId(streamlineLookup[pi])) continue;
         take(allPts[3 * pi], allPts[3 * pi + 1], allPts[3 * pi + 2]);
       }
     }
@@ -3808,8 +3827,17 @@ function renderCtxMenu() {
     bundle: () => {
       if (!groups.length) return;            // (shown whenever there are streamlines)
       if (probeOn && probeType === 'region') {   // the region probe: the first region in line of sight that counts as an end
-        const F = regionProbeFilter();
-        const k = F && h.region ? h.region.labels.findIndex(v => !F.eligible || F.eligible.has(v)) : -1;
+        // the region: the solid one clicked, else the first shown one, else the first
+        // in line of sight — one that counts as an end (regions not shown in 3D,
+        // in front of the one clicked, don't take the probe)
+        const F = regionProbeFilter(), ok = v => !F.eligible || F.eligible.has(v), L = h.region ? h.region.labels : [];
+        const shown = v => regionMeshes && regionMeshes.ref === endLabelSrc && regionMeshes.has(v);
+        let k = -1;
+        if (F && L.length) {
+          if (h.solidRegion != null && ok(h.solidRegion)) k = L.indexOf(h.solidRegion);
+          if (k < 0) k = L.findIndex(v => ok(v) && shown(v));
+          if (k < 0) k = L.findIndex(ok);
+        }
         if (k < 0) { row(null, [tag('Streamlines:'), text(F ? 'no region here that counts as an end' : 'no parcellation', 'ctx-text ctx-dim')]); return; }
         const v = h.region.labels[k], pos = h.region.positions[k];
         const map = regionMapOf(endLabelSrc), e = map && map.get(v), name = e ? e.name : 'label ' + v;
@@ -12027,6 +12055,11 @@ function makeStreamlineToolbar() {
       _bundleSearch.text = v; registerTrckItem();
     }));
     buildTractGroupControls(el);   // (HIERARCHY » is gone: buildHierarchyPanel stays unused)
+    if (_bundleSearch.none) {
+      const n = document.createElement('div'); n.className = 'dt-note';
+      n.textContent = 'no bundles match “' + _bundleSearch.text.trim() + '”';
+      el.appendChild(n);
+    }
   };
   return tb;
 }
@@ -12125,6 +12158,8 @@ function registerTrckItem() {
   const rows = groupTree.filter(listed).map(rowOf);
   // (one group, nothing to group by: its own row says it all)
   dataStore.streamlineToolbar = groups.length > 1 || groupVariables().size ? makeStreamlineToolbar() : null;
+  // a search that matches nothing: the toolbar stays (with its search box), and says so
+  if (dataStore.streamlineToolbar && q && !rows.length) { dataStore.streamlineToolbar.keepEmpty = true; _bundleSearch.none = true; } else _bundleSearch.none = false;
   dataStore.setStreamlines(rows);
   rebuildDqzChildItems();
   bundleChanged();
@@ -15169,7 +15204,7 @@ resizeAll();
   }
   const infoTab = tabs.find(t => t.dataset.page === 'info'), infoMenu = document.querySelector('#main-menu .mm-info');
   let infoSig = '', infoDrop = -1;
-  const hasStreamlines = () => dataStore.streamlineItems.length > 0;
+  const hasStreamlines = () => dataStore.streamlineItems.length > 0 || trckParents.length > 0;   // (a search can leave no rows)
   let emptyTabs = {};
 
   // ── SECTION HIGHLIGHT: a ☰ menu shortcut opens a tab and marks some of

@@ -287,7 +287,8 @@ class LoadedDataStore {
     };
     fill(anatomy, this.anatomyItems);
     fill(parcellations, [this.parcellationItems.length ? this.parcellationToolbar : null, ...this.parcellationItems]);
-    fill(streamlines, [this.streamlineItems.length ? this.streamlineToolbar : null, ...this.streamlineItems, ...this.dataFileItems]);
+    // (the toolbar also with no rows: a search that matches nothing keeps its search box)
+    fill(streamlines, [this.streamlineItems.length || (this.streamlineToolbar && this.streamlineToolbar.keepEmpty) ? this.streamlineToolbar : null, ...this.streamlineItems, ...this.dataFileItems]);
     fill(markers, this.markerItems);
     return [anatomy, parcellations, streamlines, markers].filter(g => g.children.length);
   }
