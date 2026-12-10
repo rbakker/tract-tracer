@@ -99,6 +99,43 @@ def region_mask(box, label, min_island, keep_cavities):
     return m, removed
 
 
+def smooth(pd, iterations, passband):
+    """Windowed-sinc smoothing (skipped for tiny surfaces, which it collapses)."""
+    if passband <= 0 or iterations <= 0 or pd.GetNumberOfCells() < 100:
+        return pd
+    sm = vtk.vtkWindowedSincPolyDataFilter()
+    sm.SetInputData(pd)
+    sm.SetNumberOfIterations(iterations)
+    sm.BoundarySmoothingOn()
+    sm.FeatureEdgeSmoothingOff()
+    sm.SetFeatureAngle(90.0)
+    sm.SetPassBand(passband)
+    sm.NonManifoldSmoothingOn()
+    sm.NormalizeCoordinatesOn()
+    sm.Update()
+    return sm.GetOutput()
+
+
+def collapsed_fraction(pd):
+    """Fraction of vertices lying on top of another vertex (sides of a wall merged)."""
+    n = pd.GetNumberOfPoints()
+    if n == 0:
+        return 0.0
+    P = vnp.vtk_to_numpy(pd.GetPoints().GetData())
+    return (n - len(np.unique(np.round(P, 4), axis=0))) / n
+
+
+def enclosed_volume(pd):
+    """Absolute enclosed volume (voxel units) of a triangle surface, from signed tetrahedra."""
+    if pd.GetNumberOfCells() == 0:
+        return 0.0
+    P = vnp.vtk_to_numpy(pd.GetPoints().GetData()).astype(float)
+    polys = pd.GetPolys()
+    T = (vnp.vtk_to_numpy(polys.GetConnectivityArray()).reshape(-1, 3) if hasattr(polys, 'GetConnectivityArray')
+         else vnp.vtk_to_numpy(polys.GetData()).reshape(-1, 4)[:, 1:])
+    return abs(np.einsum('ij,ij->i', P[T[:, 0]], np.cross(P[T[:, 1]], P[T[:, 2]])).sum() / 6)
+
+
 def surface(mask, origin, affine, iterations, passband, reduction, min_triangles):
     """The 0.5 surface of a 0/1 mask (voxel (i,j,k) of the box = volume voxel
     origin + (i,j,k)), smoothed, decimated, in world mm. (points float32
@@ -123,29 +160,31 @@ def surface(mask, origin, affine, iterations, passband, reduction, min_triangles
     if pd.GetNumberOfCells() == 0:
         return None
 
-    # windowed-sinc smoothing collapses very small surfaces (a few voxels) to degenerate
-    # triangles, so skip it when the surface is tiny
-    if passband > 0 and iterations > 0 and pd.GetNumberOfCells() >= 100:
-        sm = vtk.vtkWindowedSincPolyDataFilter()
-        sm.SetInputData(pd)
-        sm.SetNumberOfIterations(iterations)
-        sm.BoundarySmoothingOn()
-        sm.FeatureEdgeSmoothingOff()
-        sm.SetFeatureAngle(90.0)
-        sm.SetPassBand(passband)
-        sm.NonManifoldSmoothingOn()
-        sm.NormalizeCoordinatesOn()
-        sm.Update()
-        pd = sm.GetOutput()
-
-    n = pd.GetNumberOfCells()
-    red = min(reduction, 1 - min_triangles / n) if n > 0 else 0
-    if red > 0.01:
-        qd = vtk.vtkQuadricDecimation()
-        qd.SetInputData(pd)
-        qd.SetTargetReduction(red)
-        qd.Update()
-        pd = qd.GetOutput()
+    # Smoothing and decimation. Thin walls (one or two voxels thick, e.g. a structure with its
+    # nuclei cut out) can collapse: smoothing pulls the two sides together and decimation then
+    # merges them into coincident layers, which render as z-fighting / odd shading. Such a
+    # region is redone with lighter smoothing (and, if still collapsed, without decimation).
+    iso_pd = pd
+    attempts = [(iterations, passband, reduction)]
+    if passband > 0 and iterations > 0:
+        attempts += [(min(iterations, 20), max(passband, 0.1), reduction),
+                     (min(iterations, 10), max(passband, 0.1), reduction),
+                     (min(iterations, 10), max(passband, 0.1), 0.0)]
+    for k, (it, pb, red_target) in enumerate(attempts):
+        pd = smooth(iso_pd, it, pb)
+        n = pd.GetNumberOfCells()
+        red = min(red_target, 1 - min_triangles / n) if n > 0 else 0
+        if red > 0.01:
+            qd = vtk.vtkQuadricDecimation()
+            qd.SetInputData(pd)
+            qd.SetTargetReduction(red)
+            qd.Update()
+            pd = qd.GetOutput()
+        if collapsed_fraction(pd) <= 0.01 or k == len(attempts) - 1:
+            break
+    if k > 0:
+        surface.fallbacks += 1
+        surface.last_note = f'thin: lighter smoothing ({it} iterations)' + ('' if red_target else ', not decimated')
 
     tr = vtk.vtkTransform()
     tr.SetMatrix(np.asarray(affine, float).ravel().tolist())
@@ -155,16 +194,14 @@ def surface(mask, origin, affine, iterations, passband, reduction, min_triangles
 
     cl = vtk.vtkCleanPolyData()
     cl.SetInputConnection(tf.GetOutputPort())
+    # no point merging: where decimation pushed the two sides of a thin wall onto the same
+    # spot, merging glues them together (non-manifold edges, flipped normals, odd shading)
+    cl.PointMergingOff()
     cl.Update()
-    nm = vtk.vtkPolyDataNormals()
-    nm.SetInputData(cl.GetOutput())
-    nm.ComputePointNormalsOn()
-    nm.ComputeCellNormalsOff()
-    nm.SplittingOff()
-    nm.ConsistencyOn()
-    nm.AutoOrientNormalsOff()   # (one sign for the whole surface, below: cavity walls face into the cavity)
-    nm.Update()
-    out = nm.GetOutput()
+    # No vtkPolyDataNormals: its ConsistencyOn flips whole patches of a non-manifold surface
+    # (thin folded walls after decimation), which made such regions inside-out or invisible.
+    # Orientation and normals are computed below from the triangles as they are.
+    out = cl.GetOutput()
 
     P = vnp.vtk_to_numpy(out.GetPoints().GetData()).astype(np.float32)
     polys = out.GetPolys()
@@ -191,6 +228,10 @@ def surface(mask, origin, affine, iterations, passband, reduction, min_triangles
 
 
 # ── glTF binary ──
+surface.fallbacks = 0
+surface.last_note = ''
+
+
 def write_glb(path, regions, meta):
     """regions: [(label, name, rgb or None, P, N, T)]."""
     bin_ = bytearray()
@@ -216,9 +257,14 @@ def write_glb(path, regions, meta):
         accessors.append({'bufferView': iv, 'componentType': 5123 if small else 5125, 'count': int(T.size), 'type': 'SCALAR'})
         ia = len(accessors) - 1
         prim = {'attributes': {'POSITION': pa, 'NORMAL': na}, 'indices': ia, 'mode': 4}
-        if rgb is not None:
-            materials.append({'name': name, 'doubleSided': False,
-                              'pbrMetallicRoughness': {'baseColorFactor': [*map(float, rgb), 1.0],
+        # a surface with non-manifold edges (thin walls) may have locally reversed triangles:
+        # draw both sides so they don't show as holes
+        und = np.sort(np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]], 1)
+        _, cnt = np.unique(und, axis=0, return_counts=True)
+        double = bool((cnt != 2).any())
+        if rgb is not None or double:
+            materials.append({'name': name, 'doubleSided': double,
+                              'pbrMetallicRoughness': {'baseColorFactor': [*map(float, rgb if rgb is not None else (0.8, 0.8, 0.8)), 1.0],
                                                        'metallicFactor': 0.0, 'roughnessFactor': 0.8}})
             prim['material'] = len(materials) - 1
         meshes.append({'name': name, 'primitives': [prim], 'extras': {'label': int(label)}})
@@ -336,7 +382,10 @@ def main():
         P, N, T = r
         total_tri += len(T)
         regions.append((v, name, rgb, P, N, T))
-        print(f'  {v} {name}: {len(T)} triangles' + (f', {removed} island voxels removed' if removed else ''))
+        fb = surface.fallbacks
+        print(f'  {v} {name}: {len(T)} triangles' + (f', {removed} island voxels removed' if removed else '')
+              + (f' ({surface.last_note})' if fb > getattr(main, '_fb', 0) else ''))
+        main._fb = fb
 
     meta = {'version': 1, 'file': os.path.basename(a.volume), 'shape': [int(x) for x in data.shape],
             'affine': [[float(x) for x in row] for row in affine[:3]],
