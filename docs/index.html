@@ -419,9 +419,10 @@ body.left-folded #rail{display:none;}   /* folded: the rail goes too; ☰ brings
 .dt-filter-swatch{width:8px;height:8px;border-radius:2px;flex:none;}
 /* SEARCH: a long list's search box (regions, bundles, markers) */
 .dt-search{display:flex;align-items:center;gap:6px;padding:2px 4px 3px 4px;}
-.dt-search input{flex:1;min-width:0;background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:2px;
+.dt-search input[type=search]{flex:1;min-width:0;background:rgba(0,0,0,0.25);border:1px solid var(--border);border-radius:2px;
   color:var(--bright);font:inherit;font-size:10px;padding:2px 6px;outline:none;}
-.dt-search input:focus{border-color:var(--accent);}
+.dt-search input[type=search]:focus{border-color:var(--accent);}
+.dt-search .dt-search-lbl{color:var(--dim);font-size:10px;letter-spacing:0.04em;}
 .dt-search .dt-search-n{color:var(--dim);font-size:9px;white-space:nowrap;}
 .hover-tip{position:absolute;display:none;z-index:61;background:var(--panel);
   border:1px solid var(--border);border-radius:2px;box-shadow:0 2px 12px rgba(0,0,0,0.65);
@@ -1557,7 +1558,7 @@ input[type=file]{display:none;}
 </script>
 <script type="module">
 import * as THREE from 'three';
-console.info('Tractogram Observer · build 2026-12-10i');   // (which build ran: the first line of a console log)
+console.info('Tractogram Observer · build 2026-12-10k');   // (which build ran: the first line of a console log)
 // ?shadertest: compile every shader in its own context and report (see
 // js/shadertest.js) — instead of starting the app.
 if (new URLSearchParams(location.search).has('shadertest')) {
@@ -9610,9 +9611,22 @@ function labelUiChanged() {
 const LIST_SEARCH_MIN = 10;   // a list longer than this gets a search box
 // A search box: typing filters (after a short pause); the list re-renders
 // around it, so it keeps its focus and caret (holder[key + 'Focus']).
-function listSearchRow(holder, key, placeholder, text, onSearch, count = null) {
+// sel (optional): { on, n, what, set(show) } — a checkbox before it for the
+// matches: all / some / none on; a click hides them when some or all are on.
+function listSearchRow(holder, key, placeholder, text, onSearch, count = null, sel = null) {
   const row = document.createElement('div');
   row.className = 'dt-search';
+  if (sel) {
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.className = 'dt-check';
+    cb.checked = sel.n > 0 && sel.on === sel.n; cb.indeterminate = sel.on > 0 && sel.on < sel.n; cb.disabled = !sel.n;
+    cb.title = sel.on ? 'click: hide ' + sel.what : 'click: show ' + sel.what;
+    cb.addEventListener('click', e => e.stopPropagation());
+    cb.addEventListener('change', () => sel.set(mixedClickOn(sel.on, sel.n)));
+    row.appendChild(cb);
+  }
+  const lb = document.createElement('span'); lb.className = 'dt-search-lbl'; lb.textContent = 'Search';
+  row.appendChild(lb);
   const inp = document.createElement('input');
   inp.type = 'search'; inp.placeholder = placeholder; inp.value = text || '';
   inp.spellcheck = false; inp.autocomplete = 'off';
@@ -9855,10 +9869,14 @@ function buildLabelList(vol, el, rm = regionMeshes) {
   // SEARCH, then GROUP·BY, then the list: one foldable "all" row (▸ [x] ☀
   // all N regions), or one per group (▸ [x] ☀ all 78 Left regions), each
   // with its own regions' tree below it
-  if (allVals.length > LIST_SEARCH_MIN) box.appendChild(listSearchRow(vol, 'regionSearch', 'search regions (name, acronym, group)', rf.text, v => {
-    rf.text = v; if (v.trim()) vol._startShow = null;   // (the start view ends with the first search)
-    dataStore.refresh();
-  }));
+  if (allVals.length > LIST_SEARCH_MIN) {
+    // [~] Search [____]: the checkbox switches the matches (all regions while nothing is typed)
+    const on = meshes ? vals.filter(v => rm.has(v)).length : 0;
+    box.appendChild(listSearchRow(vol, 'regionSearch', 'name, acronym, group', rf.text, v => {
+      rf.text = v; if (v.trim()) vol._startShow = null;   // (the start view ends with the first search)
+      dataStore.refresh();
+    }, null, meshes ? { on, n: vals.length, what: rf.text.trim() ? 'the ' + vals.length + ' matching regions' : 'all regions', set: show => rm.setMembers(vals, show) } : null));
+  }
   const gkey = regionGroupKey(vol, groupings);
   if (groupings.size) box.appendChild(regionGroupSelect(vol, groupings, gkey));
   const fcols = regionFlattenCols(vol), fcol = regionFlattenCol(vol);
@@ -9891,16 +9909,17 @@ function buildLabelList(vol, el, rm = regionMeshes) {
     if (meshes) {
       const cb = document.createElement('input');
       cb.type = 'checkbox'; cb.className = 'dt-check';
-      const on = vs.filter(x => rm.has(x)).length;
-      cb.checked = vs.length > 0 && on === vs.length; cb.indeterminate = on > 0 && on < vs.length;
-      cb.title = on === vs.length ? 'all ' + what + ' in 3D — click: none' : 'click: all ' + what + ' in 3D';
+      // (all its regions, also those a search doesn't list; some or all on: a click hides)
+      const on = full.filter(x => rm.has(x)).length;
+      cb.checked = full.length > 0 && on === full.length; cb.indeterminate = on > 0 && on < full.length;
+      cb.title = on ? 'click: hide all ' + what : 'click: show all ' + what + ' in 3D';
       cb.addEventListener('click', e => e.stopPropagation());
-      cb.addEventListener('change', () => rm.setMembers(vs, on < vs.length));
+      cb.addEventListener('change', () => rm.setMembers(full, mixedClickOn(on, full.length)));
       head.appendChild(cb);
       // the sun: always there; greyed while none of them is in 3D (a click then adds them, solid)
-      const inSet = vs.filter(v => rm.has(v)), allFoc = inSet.length > 0 && inSet.every(v => rm.focused(v));
+      const inSet = full.filter(v => rm.has(v)), allFoc = inSet.length > 0 && inSet.every(v => rm.focused(v));
       const fb = makeFocusButton(allFoc, () => {
-        if (!inSet.length) { rm.setMembers(vs, true); return; }
+        if (!inSet.length) { rm.setMembers(full, true); return; }
         rm.setFocus(inSet, !allFoc);   // (all at once: one update)
       }, !inSet.length ? 'click: all ' + what + ' in 3D' : allFoc ? 'all ' + what + ' solid — click: glass' : 'click: all ' + what + ' solid');
       if (!inSet.length) fb.classList.add('grey'); else if (!allFoc && inSet.some(v => rm.focused(v))) fb.classList.add('mixed');
@@ -10040,9 +10059,9 @@ function buildLabelTreeRows(vol, list, rm, vals, meshes, tree, q = '', liftSides
       const on = vs.filter(v => rm.has(v)).length;
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'dt-check';
       cb.checked = on === vs.length; cb.indeterminate = on > 0 && on < vs.length;
-      cb.title = on === vs.length ? 'all its regions in 3D — click: none' : 'click: all its regions in 3D';
+      cb.title = on ? 'click: hide all its regions' : 'click: show all its regions in 3D';
       cb.addEventListener('click', e => e.stopPropagation());
-      cb.addEventListener('change', () => rm.setMembers(vs, on < vs.length));
+      cb.addEventListener('change', () => rm.setMembers(vs, mixedClickOn(on, vs.length)));
       row.appendChild(cb);
       const inSet = vs.filter(v => rm.has(v)), allFoc = inSet.length > 0 && inSet.every(v => rm.focused(v));
       const fb = makeFocusButton(allFoc, () => {
@@ -10111,9 +10130,9 @@ function buildLabelTreeRows(vol, list, rm, vals, meshes, tree, q = '', liftSides
     if (meshes) {
       const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'dt-check';
       cb.checked = on.length === vs.length; cb.indeterminate = on.length > 0 && on.length < vs.length;
-      cb.title = on.length === vs.length ? 'all sides in 3D — click: none' : 'click: all sides in 3D';
+      cb.title = on.length ? 'click: hide all sides' : 'click: show all sides in 3D';
       cb.addEventListener('click', e => e.stopPropagation());
-      cb.addEventListener('change', () => rm.setMembers(vs, on.length < vs.length));
+      cb.addEventListener('change', () => rm.setMembers(vs, mixedClickOn(on.length, vs.length)));
       row.appendChild(cb);
       const allFoc = on.length > 0 && on.every(v => rm.focused(v));
       const fb = makeFocusButton(allFoc, () => {
@@ -12014,20 +12033,38 @@ function bundleListed(g, q = _bundleSearch.text.trim().toLowerCase()) {
           ...(g.source && g.source.row ? Object.values(g.source.row) : [])]   // (a bundle table: any of its columns)
     .some(x => x != null && String(x).toLowerCase().includes(q));
 }
+// A bundle on / off (its row's checkbox; a group's, the list's "all", the
+// search's checkbox — also for bundles not listed).
+function setBundleShown(g, visible) {
+  if (g.visible === visible && (!g.item || g.item._visible === visible)) return;
+  g.visible = visible;
+  if (g.item) g.item._visible = visible;
+  const k = groups.indexOf(g);
+  if (visible) hiddenBundleIndices.delete(k); else hiddenBundleIndices.add(k);
+  resetProbeSelection();   // (the selection is of what was shown: all shown again)
+  if (!visible && probeOn && groups.every(x => !x.visible)) setProbeOn(false);   // (nothing left to probe)
+  if (visible && g.source.startOff) { g.source.startOff = false; updateTractBox(); recomputeView({ reframe: false }); }   // (switched on once: new rows of it start on; its streamlines count for the view, which stays)
+  if (visible && g.source.pending) readPendingSource(g.source);
+  scheduleUpdateProbe(); // batched: "all"/"none" switch every group at once — one rebuild, not N
+}
+// A checkbox over several (all / some / none on): a click switches them all
+// off when some or all are on (hiding needs no showing first — "all" on a
+// large set reads every file), on when none is.
+function mixedClickOn(on, n) { return on === 0 && n > 0; }
 function makeStreamlineToolbar() {
   const tb = new ToolbarItem((_, bar) => {
-    // (a search: the row acts on the bundles listed)
-    const list = groups.filter(g => bundleListed(g)), searching = list.length !== groups.length || !!_bundleSearch.text.trim();
+    // (all bundles, whatever is listed: the search row's checkbox acts on the matches)
+    const list = groups;
     const nVis = list.filter(g => g.visible).length;
     const cb = document.createElement('input');
     cb.type = 'checkbox'; cb.className = 'dt-check';
     cb.checked = list.length > 0 && nVis === list.length;
     cb.indeterminate = nVis > 0 && nVis < list.length;
-    cb.title = searching ? 'switch the bundles listed on (all on: all off)' : 'switch all bundles on (all on: all off)';
+    cb.title = nVis ? 'click: hide all bundles' : 'click: show all bundles';
     cb.addEventListener('click', e => e.stopPropagation());
     cb.addEventListener('change', () => {
-      const on = nVis < list.length;
-      for (const g of list) if (g.item && g.item.visible !== on) g.item.visible = on;
+      const on = mixedClickOn(nVis, list.length);
+      for (const g of list) setBundleShown(g, on);
       dataStore.refresh();
     });
     const nFoc = list.filter(g => g.focus).length;
@@ -12040,8 +12077,7 @@ function makeStreamlineToolbar() {
     if (!allFoc && nFoc > 0) fb.classList.add('mixed');
     const lbl = document.createElement('span');
     lbl.className = 'dt-toolbar-lbl';
-    lbl.textContent = searching ? list.length.toLocaleString() + ' of ' + groups.length.toLocaleString() + ' bundles'
-      : 'all ' + groups.length.toLocaleString() + (groups.length === 1 ? ' bundle' : ' bundles');
+    lbl.textContent = 'all ' + groups.length.toLocaleString() + (groups.length === 1 ? ' bundle' : ' bundles');
     if (groupChain.length) lbl.title = 'grouped by ' + groupChain.map(k => k === 'file' || k === 'bundle' ? k : k.slice(2)).join(' › ');
     const spacer = document.createElement('span');
     spacer.style.flex = '1';
@@ -12051,9 +12087,14 @@ function makeStreamlineToolbar() {
   // » : GROUP·BY (and COLOR·PER)
   // below it, always: HIERARCHY » (GROUP·BY, COLOR·PER), folding as ANATOMY's MASKING »
   tb.buildBelow = (_, el) => {
-    if (groups.length > LIST_SEARCH_MIN) el.appendChild(listSearchRow(_bundleSearch, 'q', 'search bundles', _bundleSearch.text, v => {
-      _bundleSearch.text = v; registerTrckItem();
-    }));
+    if (groups.length > LIST_SEARCH_MIN) {
+      // [~] Search [____]: the checkbox switches the matches (all bundles while nothing is typed)
+      const m = groups.filter(g => bundleListed(g)), on = m.filter(g => g.visible).length;
+      el.appendChild(listSearchRow(_bundleSearch, 'q', 'name, origin, target …', _bundleSearch.text, v => {
+        _bundleSearch.text = v; registerTrckItem();
+      }, null, { on, n: m.length, what: _bundleSearch.text.trim() ? 'the ' + m.length + ' matching bundles' : 'all bundles',
+        set: show => { for (const g of m) setBundleShown(g, show); dataStore.refresh(); } }));
+    }
     buildTractGroupControls(el);   // (HIERARCHY » is gone: buildHierarchyPanel stays unused)
     if (_bundleSearch.none) {
       const n = document.createElement('div'); n.className = 'dt-note';
@@ -12079,16 +12120,7 @@ function registerTrckItem() {
                + (g.source.pending ? '\nnot read yet: switch it on to read it' : g.source.every > 1 ? '\nevery ' + ordinal(g.source.every) + ' streamline read (to fit in memory)' : '');
     // On/off filters allStreamlines by group before the probe selection/
     // thinning step (see updateProbe) and rebuilds the mesh.
-    bi.onVisibilityChange = (_, visible) => {
-      g.visible = visible;
-      const k = groups.indexOf(g);
-      if (visible) hiddenBundleIndices.delete(k); else hiddenBundleIndices.add(k);
-      resetProbeSelection();   // (the selection is of what was shown: all shown again)
-      if (!visible && probeOn && groups.every(x => !x.visible)) setProbeOn(false);   // (nothing left to probe)
-      if (visible && g.source.startOff) { g.source.startOff = false; updateTractBox(); recomputeView({ reframe: false }); }   // (switched on once: new rows of it start on; its streamlines count for the view, which stays)
-      if (visible && g.source.pending) readPendingSource(g.source);
-      scheduleUpdateProbe(); // batched: "all"/"none" switch every group at once — one rebuild, not N
-    };
+    bi.onVisibilityChange = (_, visible) => setBundleShown(g, visible);
     // updateProbe() rebuilds selMesh/dots from bundlePaletteRGB, so
     // changing the group's color array in place is enough to recolor it.
     bi.onColorChange = (_, hex) => setBundleColor(g, hex, false);
@@ -12109,6 +12141,13 @@ function registerTrckItem() {
     node.item = it;
     const st = node.state;
     if (q) it.labelMark = q;
+    // (its checkbox: all its bundles, also those a search doesn't list; some or all on: a click hides)
+    const nOn = () => node.leaves.filter(g => g.visible).length;
+    Object.defineProperty(it, 'visible', {
+      get: () => node.leaves.length > 0 && nOn() === node.leaves.length,
+      set: () => { const show = mixedClickOn(nOn(), node.leaves.length); for (const g of node.leaves) setBundleShown(g, show); },
+      configurable: true });
+    Object.defineProperty(it, 'visibleMixed', { get: () => { const n = nOn(); return n > 0 && n < node.leaves.length; }, configurable: true });
     if (node.flat) {   // a pathway: one row, its bundles (sides) as switches
       it.flat = true;
       it.rowExtras = () => {
@@ -12123,7 +12162,7 @@ function registerTrckItem() {
           b.textContent = g ? String(c) : '';
           if (g) {
             b.dataset.tip = node.name + ', ' + c + (g.visible ? ' — click: off' : ' — click: on') + (g.source.pending ? ' (read when switched on)' : '');
-            b.addEventListener('click', e => { e.stopPropagation(); if (g.item) g.item.visible = !g.visible; dataStore.refresh(); });
+            b.addEventListener('click', e => { e.stopPropagation(); setBundleShown(g, !g.visible); dataStore.refresh(); });
           }
           box.appendChild(b);
         }
@@ -15849,9 +15888,19 @@ async function loadDemoFile(url, kind) {
 //   index.html?load=https://host/T1.nii.gz&load=https://host/AF.tck
 // The server must allow cross-origin requests (CORS:
 // Access-Control-Allow-Origin) — otherwise the browser blocks the fetch.
+// ?load=<where>: a full URL (https://…); a path without a scheme is on the
+// data host (DATA_HOST: ?load=FOCUS_atlas/focus.zip); a path starting with
+// / or ./ is on this site (?load=/M01_T2w.nii.gz).
+const DATA_HOST = 'https://data.tractogram.observer/';
+function resolveLoadUrl(u) {
+  u = String(u).trim();
+  if (/^[a-z][a-z0-9+.-]*:/i.test(u) || u.startsWith('//')) return u;   // (a scheme: as given)
+  if (u.startsWith('/') || u.startsWith('./') || u.startsWith('../')) return new URL(u, location.href).href;
+  return new URL(u, DATA_HOST).href;
+}
 async function loadFromUrls(urls) {
   const files = [], signal = _downloads.signal;
-  for (const url of urls) {
+  for (const url of urls.map(resolveLoadUrl)) {
     let name;
     try {
       name = decodeURIComponent(new URL(url, location.href).pathname.split('/').pop()) || 'download';

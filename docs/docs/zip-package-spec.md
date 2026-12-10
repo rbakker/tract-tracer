@@ -2,7 +2,10 @@
 
 This brief describes how to build a `.zip` that the app opens in one go. The
 zip can be dropped on the page, picked with LOAD…, or opened from a URL
-(`index.html?load=https://host/subject.zip`). It covers:
+(`index.html?load=https://host/subject.zip`). A `?load=` path without
+`https://` is read from the data host, data.tractogram.observer
+(`?load=FOCUS_atlas/focus_atlas_200um.zip`); one starting with `/` or `./`
+from the app's own site. It covers:
 
 - the files that can go in the zip;
 - the manifest, `datapackage.json`;

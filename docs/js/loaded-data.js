@@ -444,7 +444,8 @@ class DataTreeView {
       selector.title = 'all on / off';
       selector.addEventListener('click', e => e.stopPropagation());
       selector.addEventListener('change', () => {
-        for (const c of rows) if (c.visible !== selector.checked) c.visible = selector.checked;
+        const show = on === 0;   // (some or all on: a click hides — hiding needs no showing first)
+        for (const c of rows) if (c.visible !== show) c.visible = show;
         this.render();
       });
     } else if (item.selectorType === 'none') {
@@ -480,8 +481,9 @@ class DataTreeView {
       selector.indeterminate = !!item.visibleMixed;   // (a parent row: only some below are on)
       selector.disabled = !!item.checkboxDisabled;
       selector.addEventListener('click', e => e.stopPropagation());
+      const wasMixed = !!item.visibleMixed;
       selector.addEventListener('change', () => {
-        item.visible = selector.checked;
+        item.visible = wasMixed ? false : selector.checked;   // (mixed: a click hides)
         // Redraw so the heading's all-on/off checkbox (and any
         // same-category children, see the visible setter) show it.
         this.render();
